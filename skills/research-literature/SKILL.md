@@ -126,4 +126,4 @@ Deliver the modified or generated `.bib`, plus a short note on what changed: ent
 - **Finding papers, prior art, related work, tracking new work** → `research-search`.
 - **Auditing whether a manuscript's claims are supported by its citations** → `research-core` (evidence audit).
 - **Writing related-work prose** → `research-writing`.
-- **Managing a Zotero library** → `pyzotero`.
+- **Managing a reference library in Zotero, EndNote, or a similar manager** → that library's own tooling or skill if the environment provides one; otherwise stay here. This skill owns the `.bib` file, not the account behind it.

@@ -136,14 +136,20 @@ review / venue / checklist  评审轮次与投稿检查
 ### 脚本安装（推荐）
 
 ```bash
-python scripts/install.py                    # 复制到 ~/.agents/skills
-python scripts/install.py --link             # 符号链接，改代码即时生效（开发用）
-python scripts/install.py --dest ./.dsh/skills  # 装到项目内
-python scripts/install.py --list             # 只看不装
-python scripts/install.py --uninstall        # 卸载
+python scripts/install.py                       # 复制到 ~/.agents/skills
+python scripts/install.py --link                # 符号链接，改代码即时生效（开发用）
+python scripts/install.py --dest /path/to/skills  # 装到指定技能根
+python scripts/install.py --list                # 只看不装
+python scripts/install.py --uninstall           # 卸载
 ```
 
-`--check` 会验证每个技能的 frontmatter 能否被加载（名称匹配、description 不超过 DSH 的 500 字符目录上限），装之前就发现问题。
+`--check` 会验证每个技能能否被加载：frontmatter 存在、`name` 与目录名一致、description 不超过目录显示上限。装之前就发现问题，而不是装完发现技能不被选中。
+
+部分 harness 会截断过长的 description，触发词被切掉后技能就不再被路由到。上限因 harness 而异，用 `--desc-cap` 指定（默认 500；`0` 关闭检查）：
+
+```bash
+python scripts/install.py --check --desc-cap 1024
+```
 
 ### 手动安装
 
@@ -153,7 +159,7 @@ python scripts/install.py --uninstall        # 卸载
 cp -r skills/research-* skills/venue-compliance skills/paper-figures ~/.agents/skills/
 ```
 
-agent 侧的技能根顺序（DSH）：项目 `.dsh/skills` → 项目 `.agents/skills` → 用户 `~/.dsh/skills` → 用户 `~/.agents/skills`。
+技能根因 harness 而异，常见的是项目级 `<project>/.agents/skills` 与用户级 `~/.agents/skills`；DeepSeek Harness 还会扫描 `.dsh/skills` 与 `~/.dsh/skills`，按以下优先级命中：项目 `.dsh/skills` → 项目 `.agents/skills` → 用户 `~/.dsh/skills` → 用户 `~/.agents/skills`。
 
 ### 依赖
 

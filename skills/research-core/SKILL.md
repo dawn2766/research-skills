@@ -96,7 +96,6 @@ Match the request to one owner. Each skill's `description` states what is out of
 | Find papers, prior art, related work | `research-search` |
 | What changed in this field lately? | `research-search` |
 | DOI to BibTeX, clean or validate a .bib | `research-literature` |
-| Manage a Zotero library, sync references from it | `pyzotero` |
 | Design experiments, ablations, metrics | `research-experiments` |
 | Write or debug research code, reproduce a baseline | `research-experiments` |
 | Draft, rewrite, polish, compress manuscript prose | `research-writing` |
@@ -104,12 +103,22 @@ Match the request to one owner. Each skill's `description` states what is out of
 | Audit claims, numbers, citations against sources | `research-core` (this skill) |
 | Answer reviewers, write rebuttal | `research-rebuttal` |
 | Make or fix a figure, table, or method diagram | `paper-figures` |
-| Conference poster layout, or a Mermaid diagram in Markdown | `latex-posters`, `markdown-mermaid-writing` |
-| Read, merge, split, OCR, or fill a PDF; produce one | `pdf` |
 | Template, page limit, anonymity, submission package | `venue-compliance` |
-| Deliver the result as DOCX / PPTX / XLSX | an Office library (`python-docx`, `python-pptx`, `openpyxl`) or the environment's document skill — see below |
 
-These sibling skills are outside the research family, so none of them inherits the evidence contract above; hand them the facts and their stage, do not hand them your authority to assert.
+### Work this family does not own
+
+Some requests belong next to a research workflow without being part of it. Route them by **capability**, not by a skill name, because the name of the tool that provides the capability differs between installations and this repository does not ship them.
+
+| Capability needed | How to route it |
+| --- | --- |
+| Manage a reference library in Zotero, EndNote, or similar | Use whatever reference-manager skill or CLI the environment provides. If it provides none, say so and fall back to `.bib` handling in `research-literature`. |
+| Conference poster layout, or a diagram authored as Markdown/Mermaid | Use the environment's poster or diagram tooling. If none is installed, say so rather than inventing an output format. |
+| Read, split, merge, OCR, or fill a PDF | Use the environment's PDF tooling, or `pypdf`/`pdfplumber` directly. Producing the final PDF of a manuscript is `venue-compliance`; this is for other PDFs. |
+| Deliver as DOCX, PPTX, or XLSX | Use `python-docx`, `python-pptx`, or `openpyxl`, or a document skill the environment provides. See the container note below. |
+
+**Why this distinction matters.** The skills in this repository declare `metadata.family: research` and therefore inherit the evidence contract in §1. A tool that does not declare it has not agreed to that contract: its output is not evidence-stamped, and it may not be treated as if it were. That is a statement about a declared interface, not about the tool's quality — and never about a particular vendor's product, since the same capability may come from anything.
+
+When you hand work to such a tool, pass **the fact and its evidence stage**, never your conclusion. "Table 2 shows 0.81 versus 0.76 under a matched protocol, recorded as run R2" survives the handoff; "this proves our method is better" does not, because the receiving tool cannot check a judgement it was not given the material to make.
 
 Venue tier and family lookup: `references/venue-map.md`.
 

@@ -61,12 +61,14 @@ def discover() -> list[Path]:
     return found
 
 
-def check_frontmatter(skill: Path) -> str | None:
-    """Return an error string when the skill will not load in DSH.
+def check_frontmatter(skill: Path, desc_cap: int = 500) -> str | None:
+    """Return an error string when the skill will not load cleanly.
 
-    DSH requires `name` and `description`, kebab-case name, and caps the
-    catalog description; an overlong one is truncated, which silently drops
-    trigger words. The 500-character ceiling is the harness default.
+    Every mainstream harness requires `name` and `description`, and the
+    directory name must match `name`. Harnesses that render a session catalog
+    also cap each description: past the cap the trigger words at the end are
+    cut off silently, which is how a skill stops being selected. The cap
+    differs per harness, so it is a parameter (default 500, the DSH default).
     """
     raw = (skill / "SKILL.md").read_bytes()
     if raw.startswith(b"\xef\xbb\xbf"):
@@ -89,9 +91,10 @@ def check_frontmatter(skill: Path) -> str | None:
         return f'name "{fields["name"]}" does not match directory "{skill.name}"'
     if not fields.get("description"):
         return "frontmatter has no description"
-    if len(fields["description"]) > 500:
-        return (f'description is {len(fields["description"])} chars; the catalog '
-                f"truncates past 500 and trigger words are lost")
+    if desc_cap > 0 and len(fields["description"]) > desc_cap:
+        return (f'description is {len(fields["description"])} chars; a catalog '
+                f'capped at {desc_cap} truncates it and loses trigger words '
+                f'(raise --desc-cap if your harness allows more)')
     return None
 
 
@@ -156,6 +159,9 @@ def main(argv=None) -> int:
                         help="remove the manifest's skills from the destination")
     parser.add_argument("--check", action="store_true",
                         help="validate frontmatter only; write nothing")
+    parser.add_argument("--desc-cap", type=int, default=500, dest="desc_cap",
+                        help="max description length your harness shows before "
+                             "truncating (default 500); 0 disables the check")
     args = parser.parse_args(argv)
 
     manifest = load_manifest()
@@ -164,7 +170,7 @@ def main(argv=None) -> int:
 
     problems = []
     for skill in skills:
-        err = check_frontmatter(skill)
+        err = check_frontmatter(skill, args.desc_cap)
         if err:
             problems.append(f"{skill.name}: {err}")
 

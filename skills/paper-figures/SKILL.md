@@ -103,7 +103,7 @@ Pick the tool from the output, not from habit:
 | Data-driven chart from a table or CSV | `scripts/plot_figure.py` (this skill) |
 | Diagram inside a LaTeX paper | TikZ, or hand-written SVG converted to PDF |
 | Editable vector for later revision | SVG or PDF |
-| Slide or poster figure | `latex-posters` for posters; `python-pptx` for a deck |
+| Slide or poster figure | A deck via `python-pptx`; a poster via the environment's poster tooling (§ Boundaries) |
 | Quick check of a rendered figure | Read the image back, then apply §7 |
 
 For any plotting code, write it to a file in the working directory so the figure can be regenerated, and record the data source. A figure you cannot regenerate is a liability at revision time.
@@ -165,6 +165,6 @@ When a script cannot express the figure, write your own but reuse the same palet
 
 - Deciding which comparison is worth plotting, and what a result can show → `research-experiments`.
 - Writing the caption's surrounding prose, or the text that cites the figure → `research-writing`.
-- Poster and multi-column conference layout → `latex-posters`.
+- Poster and multi-column conference layout → the environment's poster tooling. This skill stops at the figure asset; a poster class file and its page geometry are a layout concern it does not own.
 - Slide deck construction → `python-pptx` or the environment's presentation tooling. This skill stops at producing the figure asset.
-- Report or documentation diagrams in Markdown → `markdown-mermaid-writing`.
+- Report or documentation diagrams authored as Markdown or Mermaid → the environment's diagram tooling. Quantitative plots stay here; this is about text-authored diagrams.
