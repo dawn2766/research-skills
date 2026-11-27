@@ -186,10 +186,6 @@ manifest.json                 技能清单与阶段映射
 
 改动技能后请跑 `install.py --check` 与 `test_all.py`。
 
-## 相关
-
-同族的周边技能（不在本仓库）：`pyzotero`（Zotero 库操作）、`latex-posters`（会议海报）、`markdown-mermaid-writing`（Markdown 图表）。它们不继承 `research-core` 的证据契约，交接时传事实与证据级别，不要传断言的权力。
-
 ## License
 
 MIT，见 [LICENSE](LICENSE)。
