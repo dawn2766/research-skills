@@ -1,0 +1,86 @@
+{
+  "name": "research-skills",
+  "schemaVersion": 1,
+  "description": "A research loop for AI agents: falsifiable stages, a project ledger, and stage gates that refuse to advance on prose.",
+  "license": "MIT",
+  "entrySkill": "research-pipeline",
+  "requires": {
+    "python": "3.9",
+    "note": "Standard library only for the ledger and installers. Optional third-party deps are per-skill; see README."
+  },
+  "compatibleWith": [
+    "DeepSeek Harness",
+    "Claude Code",
+    "any agent that discovers <root>/<name>/SKILL.md"
+  ],
+  "skills": [
+    {
+      "name": "research-pipeline",
+      "summary": "Project state machine, stage gates, autonomy contract",
+      "stages": ["intake", "question", "prior_art", "gap", "hypothesis", "design",
+                 "pilot", "run", "analysis", "claim", "write", "red_team", "submit"],
+      "entry": true,
+      "requires": ["research-core"]
+    },
+    {
+      "name": "research-core",
+      "summary": "Shared evidence and scope contract; routing table",
+      "stages": [],
+      "requires": []
+    },
+    {
+      "name": "research-ideation",
+      "summary": "Judge and shape an idea into a testable claim",
+      "stages": ["question", "hypothesis"],
+      "requires": ["research-core"]
+    },
+    {
+      "name": "research-search",
+      "summary": "Find, verify and track literature (OpenAlex, arXiv, Crossref, S2)",
+      "stages": ["prior_art", "gap"],
+      "requires": []
+    },
+    {
+      "name": "research-experiments",
+      "summary": "Design, run and interpret experiments under a fixed protocol",
+      "stages": ["design", "pilot", "run", "analysis"],
+      "requires": ["research-core"]
+    },
+    {
+      "name": "research-literature",
+      "summary": "BibTeX: identifiers to entries, dedupe, validate, citation audit",
+      "stages": ["write"],
+      "requires": ["research-core"]
+    },
+    {
+      "name": "research-writing",
+      "summary": "Draft and revise manuscript prose from supplied material",
+      "stages": ["write"],
+      "requires": ["research-core"]
+    },
+    {
+      "name": "research-review",
+      "summary": "Severity-ranked review: will this survive refereeing?",
+      "stages": ["red_team"],
+      "requires": ["research-core"]
+    },
+    {
+      "name": "research-rebuttal",
+      "summary": "Reviewer ledger, responses, revision plans",
+      "stages": ["red_team", "write"],
+      "requires": ["research-core"]
+    },
+    {
+      "name": "venue-compliance",
+      "summary": "Submission package against one venue's current official rules",
+      "stages": ["submit"],
+      "requires": ["research-core"]
+    },
+    {
+      "name": "paper-figures",
+      "summary": "Publication figures, tables and method diagrams",
+      "stages": ["write"],
+      "requires": ["research-core"]
+    }
+  ]
+}

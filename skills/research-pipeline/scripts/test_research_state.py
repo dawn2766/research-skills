@@ -1,0 +1,301 @@
+#!/usr/bin/env python3
+"""Tests for research_state.py. Stdlib unittest; run from anywhere.
+
+    python -X utf8 scripts/test_research_state.py
+"""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+STATE = HERE / "research_state.py"
+
+
+def run(project, *args, expect=0):
+    proc = subprocess.run(
+        [sys.executable, "-X", "utf8", str(STATE), *args, str(project) if args and not str(args[0]).startswith("-") else None]
+        if False else [sys.executable, "-X", "utf8", str(STATE), *args],
+        capture_output=True, text=True, encoding="utf-8")
+    if expect is not None and proc.returncode != expect:
+        raise AssertionError(
+            f"{args} exited {proc.returncode}, expected {expect}\n"
+            f"stdout: {proc.stdout}\nstderr: {proc.stderr}")
+    return proc
+
+
+def jrun(project, *args, expect=0):
+    proc = run(project, *args, "--json", expect=expect)
+    return proc
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.p = Path(self._tmp.name)
+        run(self.p, "init", str(self.p), "--id", "t")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def state(self):
+        return json.loads((self.p / "research.json").read_text(encoding="utf-8"))
+
+    def q(self):
+        run(self.p, "set-question", str(self.p), "--text", "does x raise y",
+            "--falsifier", "y flat at matched protocol")
+
+
+class TestInitAndAdvance(Base):
+    def test_init_creates_layout(self):
+        for sub in ("q", "prior-art", "design", "runs", "analysis", "draft", "review", "submit"):
+            self.assertTrue((self.p / sub).is_dir(), sub)
+        self.assertTrue((self.p / "STATE.md").exists())
+        self.assertEqual(self.state()["stage"], "intake")
+
+    def test_init_refuses_overwrite(self):
+        proc = run(self.p, "init", str(self.p), expect=2)
+        self.assertIn("already exists", proc.stderr)
+
+    def test_question_gate_blocks_without_falsifier(self):
+        proc = run(self.p, "advance", str(self.p), "--to", "question", expect=1)
+        self.assertIn("falsifier", proc.stdout.lower())
+        self.assertEqual(self.state()["stage"], "intake")
+
+    def test_question_gate_passes(self):
+        self.q()
+        run(self.p, "advance", str(self.p), "--to", "question")
+        self.assertEqual(self.state()["stage"], "question")
+    def test_cannot_skip_or_rewind_with_advance(self):
+        self.q()
+        run(self.p, "advance", str(self.p), "--to", "question")
+        proc = run(self.p, "advance", str(self.p), "--to", "question", expect=2)
+        self.assertIn("re-entry", proc.stderr)
+
+    def test_force_records_unverified(self):
+        # `intake` needs a question; leave without one, on force
+        run(self.p, "advance", str(self.p), "--to", "question", "--force")
+        hist = self.state()["history"][-1]
+        self.assertEqual(hist["gate"], "fail")
+        self.assertEqual(self.state()["stage"], "question")
+
+    def test_unknown_stage_rejected(self):
+        proc = run(self.p, "advance", str(self.p), "--to", "nonsense", expect=2)
+        self.assertIn("unknown stage", proc.stderr)
+
+
+class TestClaimGuards(Base):
+    def setUp(self):
+        super().setUp()
+        self.q()
+        run(self.p, "advance", str(self.p), "--to", "question")
+        run(self.p, "claim", "add", str(self.p), "--id", "C1", "--text", "x raises y")
+
+    def test_tested_requires_evidence(self):
+        proc = run(self.p, "claim", "set", str(self.p), "--id", "C1",
+                   "--status", "tested", expect=2)
+        self.assertIn("needs --evidence", proc.stderr)
+
+    def test_supported_requires_evidence(self):
+        proc = run(self.p, "claim", "set", str(self.p), "--id", "C1",
+                   "--status", "supported", expect=2)
+        self.assertIn("needs evidence", proc.stderr)
+
+    def test_supported_with_evidence(self):
+        run(self.p, "claim", "set", str(self.p), "--id", "C1",
+            "--status", "supported", "--evidence", "results/t.md:3")
+        claim = self.state()["claims"][0]
+        self.assertEqual(claim["status"], "supported")
+        self.assertEqual(claim["evidence"], ["results/t.md:3"])
+
+    def test_asserted_proposed_is_blocking(self):
+        run(self.p, "claim", "add", str(self.p), "--id", "C2", "--text", "a bold claim",
+            "--asserted")
+        proc = run(self.p, "check", str(self.p), expect=1)
+        self.assertIn("never tested", proc.stdout)
+
+    def test_measured_claim_without_evidence_is_major(self):
+        state = self.state()
+        state["claims"][0]["status"] = "tested"
+        (self.p / "research.json").write_text(json.dumps(state), encoding="utf-8")
+        proc = run(self.p, "check", str(self.p))
+        self.assertIn("no evidence locator", proc.stdout)
+
+
+class TestLoopStages(Base):
+    def seek(self, *args, expect=0):
+        return run(self.p, *args, expect=expect)
+
+    def question_ready(self):
+        self.seek("set-question", str(self.p), "--text", "does x raise y",
+                  "--falsifier", "y is flat under a matched protocol", "--scope", "vision 2023-2026")
+
+    def to_design(self):
+        p = str(self.p)
+        self.question_ready()
+        self.seek("advance", p, "--to", "question")
+        self.seek("prior", p, "--work", "Alpha2019", "--relation", "closest", "--locator", "10.1/a")
+        self.seek("prior", p, "--work", "Beta2021", "--relation", "background", "--locator", "10.1/b")
+        self.seek("advance", p, "--to", "prior_art")
+        self.seek("gap", p, "--text", "no work tests y under a matched protocol",
+                  "--status", "verified", "--basis", "10.1/a,10.1/b")
+        self.seek("advance", p, "--to", "gap")
+        self.seek("hyp", p, "--mechanism", "x removes the bottleneck",
+                  "--prediction", "y rises over control", "--falsifier", "y flat")
+        self.seek("advance", p, "--to", "hypothesis")
+        self.seek("prereg", "add", p, "--id", "P1", "--prediction", "y +5% over control",
+                  "--decision-rule", "supported if delta>0 with a CI excluding 0")
+        self.seek("baseline", p, "--name", "Beta2021", "--locator", "10.1/b")
+        self.seek("protocol", p, "--data", "d1", "--split", "test", "--metric", "acc",
+                  "--runs", "5")
+        self.seek("advance", p, "--to", "design")
+
+    def to_red_team(self):
+        p = str(self.p)
+        self.to_design()
+        self.seek("run", p, "--phase", "pilot", "--command", "python train.py --pilot",
+                  "--outcome", "pipeline runs end to end", "--verdict", "keep")
+        self.seek("advance", p, "--to", "pilot")
+        self.seek("run", p, "--phase", "full", "--command", "python train.py",
+                  "--seed", "0", "--outcome", "acc 0.81 vs 0.76")
+        self.seek("advance", p, "--to", "run")
+        self.seek("claim", "add", p, "--id", "C1", "--text", "x raises y")
+        self.seek("claim", "set", p, "--id", "C1", "--status", "supported",
+                  "--evidence", "analysis/t2.md:9", "--asserted")
+        self.seek("advance", p, "--to", "analysis")
+        self.seek("advance", p, "--to", "claim")
+        self.seek("artifact", p, "--path", "draft/paper.md", "--kind", "draft")
+        self.seek("prereg", "compare", p, "--id", "P1", "--observed", "+5.1%", "--matched", "yes")
+        self.seek("advance", p, "--to", "write")
+        self.seek("review", p, "--round", "1", "--blocking", "2", "--major", "3")
+        self.seek("advance", p, "--to", "red_team")
+
+    def test_full_happy_path_reaches_submit(self):
+        p = str(self.p)
+        self.to_red_team()
+        self.seek("review", p, "--action", "resolve", "--round", "1", "--blocking", "2")
+        self.seek("advance", p, "--to", "submit")
+        self.seek("venue", p, "--name", "ICLR", "--year", "2027", "--track", "main",
+                  "--source", "https://iclr.cc/call", "--checked", "2026-11-28")
+        for item in ("page limit", "anonymity", "ai statement"):
+            self.seek("checklist", p, "--item", item, "--status", "pass")
+        state = self.state()
+        self.assertEqual(state["stage"], "submit")
+        # one history row per transition: intake->...->submit is 13 hops
+        self.assertEqual(len(state["history"]), 13)
+        self.assertTrue(all(h["gate"] in ("pass", "advisory") for h in state["history"]),
+                        [h for h in state["history"] if h["gate"] not in ("pass", "advisory")])
+
+    def test_red_team_gate_requires_resolution(self):
+        self.to_red_team()
+        proc = self.seek("advance", str(self.p), "--to", "submit", expect=1)
+        self.assertIn("blocking", proc.stdout.lower())
+
+    def test_each_stage_owns_its_deliverable(self):
+        """A stage cannot be left before its own named artifact exists."""
+        self.question_ready()
+        run(self.p, "advance", str(self.p), "--to", "question")
+        state = self.state()
+        state["question"]["scope"] = ""
+        (self.p / "research.json").write_text(json.dumps(state), encoding="utf-8")
+        proc = run(self.p, "gate", str(self.p), "--json")
+        checks = {c["check"]: c for c in json.loads(proc.stdout)["checks"]}
+        self.assertFalse(checks["the question names a scope"]["ok"])
+        # prior_art being empty is not this stage's business
+        self.assertNotIn("at least two works located", checks)
+
+
+class TestGapHonesty(Base):
+    def test_assumed_gap_is_advisory_not_blocking(self):
+        p = str(self.p)
+        run(p, "set-question", p, "--text", "q", "--falsifier", "y is flat under matched protocol",
+            "--scope", "s")
+        run(p, "advance", p, "--to", "question")
+        run(p, "advance", p, "--to", "prior_art")
+        run(p, "prior", p, "--work", "A", "--relation", "closest", "--locator", "d")
+        run(p, "prior", p, "--work", "B", "--relation", "background", "--locator", "d")
+        run(p, "advance", p, "--to", "gap")
+        run(p, "gap", p, "--text", "assumed", "--status", "assumed")
+        proc = run(p, "gate", p, "--json")
+        gate = json.loads(proc.stdout)
+        warn = [c for c in gate["checks"] if c["check"] == "gap is verified against sources"]
+        self.assertEqual(warn[0]["severity"], "advisory")
+        self.assertFalse(warn[0]["ok"])
+        self.assertEqual(gate["status"], "advisory")
+
+
+class TestBackEdges(Base):
+    def test_back_edge_needs_reason(self):
+        self.q()
+        run(self.p, "advance", str(self.p), "--to", "question")
+        proc = run(self.p, "back", str(self.p), "--to", "intake", expect=2)
+        self.assertIn("--reason", proc.stderr)
+
+    def test_back_edge_records_reentry(self):
+        p = str(self.p)
+        self.q()
+        run(p, "advance", p, "--to", "question")
+        proc = run(p, "back", p, "--to", "intake", "--reason", "question was not answerable")
+        self.assertIn("back-edge recorded", proc.stdout)
+        hist = self.state()["history"][-1]
+        self.assertEqual(hist["gate"], "back")
+        self.assertEqual(hist["to"], "intake")
+
+    def test_back_rejects_forward_target(self):
+        self.q()
+        proc = run(self.p, "back", str(self.p), "--to", "submit", "--reason", "x", expect=2)
+        self.assertIn("earlier stage", proc.stderr)
+
+
+class TestDigestAndNext(Base):
+    def test_state_md_mirrors_ledger(self):
+        self.q()
+        run(self.p, "claim", "add", str(self.p), "--id", "C1", "--text", "raised y")
+        text = (self.p / "STATE.md").read_text(encoding="utf-8")
+        self.assertIn("does x raise y", text)
+        self.assertIn("C1", text)
+        self.assertIn("intake", text)
+
+    def test_next_lists_blockers(self):
+        self.q()
+        proc = run(self.p, "next", str(self.p))
+        self.assertIn("scope", proc.stdout.lower())
+
+    def test_next_says_clear_when_clear(self):
+        self.q()
+        proc = run(self.p, "next", str(self.p))
+        self.assertIn("gate clear", proc.stdout)
+
+    def test_show_json_roundtrips(self):
+        self.q()
+        proc = run(self.p, "show", str(self.p), "--json")
+        self.assertEqual(json.loads(proc.stdout)["stage"], "intake")
+
+
+class TestRobustness(Base):
+    def test_missing_ledger_is_usage_error(self):
+        empty = Path(tempfile.mkdtemp())
+        proc = run(empty, "show", str(empty), expect=2)
+        self.assertIn("not found", proc.stderr)
+
+    def test_corrupt_ledger_reports_clearly(self):
+        (self.p / "research.json").write_text("{not json", encoding="utf-8")
+        proc = run(self.p, "show", str(self.p), expect=2)
+        self.assertIn("not valid JSON", proc.stderr)
+
+    def test_atomic_write_leaves_no_tmp(self):
+        self.q()
+        leftovers = list(self.p.glob("*.tmp"))
+        self.assertEqual(leftovers, [])
+
+    def test_cjk_survives_roundtrip(self):
+        run(self.p, "claim", "add", str(self.p), "--id", "C1", "--text", "涓枃涓诲紶锛歑 鎻愬崌 Y")
+        state = self.state()
+        self.assertEqual(state["claims"][0]["text"], "涓枃涓诲紶锛歑 鎻愬崌 Y")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
