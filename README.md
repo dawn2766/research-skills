@@ -8,7 +8,7 @@
 
 [快速开始](#快速开始) · [设计](#设计) · [技能](#技能) · [命令](#流水线命令) · [安装](#安装) · [开发](#开发)
 
-Python 3.9+ · 零运行时依赖 · DeepSeek Harness / Claude Code / 任意支持 `SKILL.md` 的 agent
+Python 3.9+ · 核心零运行时依赖 · DeepSeek Harness / Claude Code / 任意支持 `SKILL.md` 的 agent
 
 </div>
 
