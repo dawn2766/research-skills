@@ -2,7 +2,7 @@
 
 This directory contains LaTeX templates for CCF-recommended conferences. Templates are downloaded from official conference websites, publisher repositories, or community-maintained GitHub repos.
 
-**Note:** Most conferences use publisher templates (ACM acmart, IEEEtran, Springer LNCS, etc.) which are shared across many conferences. Only conferences with distinctive per-conference templates have dedicated folders with real verified files.
+**Note:** Most conferences use publisher templates (ACM acmart, IEEEtran, Springer LNCS, etc.) which are shared across many conferences. Only conferences with distinctive per-conference templates have dedicated folders with their own files.
 
 ## Structure
 
@@ -32,7 +32,7 @@ To use a template:
    ```
 3. Compile as usual.
 
-`_shared/MANIFEST.json` maps every pointer path to its target. The deduplication is byte-exact: all 859 original paths still exist, and each resolves to content with the recorded SHA-256.
+`_shared/MANIFEST.json` maps every pointer path to its target. That manifest is the authority: resolve a pointer through it rather than trusting the file's own first line, and never assume a path listed above is real content because it is listed.
 
 ```
 venue-compliance/assets/templates/
@@ -40,48 +40,48 @@ venue-compliance/assets/templates/
 |
 |-- [Publisher Base Templates - shared across multiple conferences]
 |-- ACM/                           # ACM SIGPLAN/SIGPROC acmart class
-|   |-- acmart.cls                # Main class (verified real)
-|   |-- ACM-Reference-Format.bst    # BibTeX style
-|   |-- acmart.dtx / acmart.ins   # Source + installer
+|   |-- acmart.cls                 # Main class -> _shared
+|   |-- ACM-Reference-Format.bst   # BibTeX style -> _shared
+|   |-- acmart.dtx / acmart.ins    # Source + installer -> _shared
 |-- IEEE/                          # IEEEtran class
-|   |-- IEEEtran.cls              # Main class (verified real)
+|   |-- IEEEtran.cls               # Main class -> _shared
 |-- USENIX/                        # USENIX conference style
-|   |-- usenix-2020-09.sty        # Style file
-|   |-- usenix2019_v3.sty
-|   |-- usenix2019_v3.1.tex       # Template
+|   |-- usenix-2020-09.sty         # Style file -> _shared
+|   |-- usenix2019_v3.sty          # -> _shared
+|   |-- usenix2019_v3.1.tex        # Template -> _shared
 |-- Springer/                      # Springer LNCS
-|   |-- llncs.cls                 # LNCS class (verified real)
-|   |-- splncs04.bst             # Bibliography style
+|   |-- llncs.cls                  # LNCS class -> _shared
+|   |-- splncs04.bst               # Bibliography style -> _shared
 |-- ACL/                           # ACL/NAACL/EMNLP/CoNLL style
-|   |-- acl.sty                   # ACL style (from github.com/acl-org/acl-style-files)
-|   |-- acl_latex.tex             # Template
+|   |-- acl.sty                    # ACL style (from github.com/acl-org/acl-style-files) -> _shared
+|   |-- acl_latex.tex              # Template -> _shared
 |-- LIPIcs/                        # LIPIcs (Dagstuhl)
-|   |-- lipics.cls               # LIPIcs v2021 class (verified real)
+|   |-- lipics.cls                 # LIPIcs v2021 class (real file)
 |   |-- lipics-v2021-authors-guidelines.pdf
 |   |-- lipics-v2021-sample-article.tex / .bib
 |-- SIAM/                          # SIAM
-|   |-- siamltex.cls             # SIAM class (verified real)
+|   |-- siamltex.cls               # SIAM class (real file)
 |   |-- siamltex.sty
 |   |-- siam10.clo
 |   |-- siam.bst
-|   |-- lexample.tex             # Example
+|   |-- lexample.tex               # Example
 |
 |-- [Conference-Specific Templates - distinctive per-conference files]
 |-- AAAI/                          # AAAI 2026
-|   |-- aaai2026.sty             # (from github.com/lizhemin15/AAAI-2026-Latex-Unified)
+|   |-- aaai2026.sty              # (from github.com/lizhemin15/AAAI-2026-Latex-Unified)
 |   |-- aaai2026.bst
 |   |-- aaai2026_template.tex
 |-- NeurIPS/                       # NeurIPS 2026
-|   |-- neurips_2026.sty         # (verified, Jan 2026)
+|   |-- neurips_2026.sty          # (verified, Jan 2026)
 |   |-- neurips_2026.tex
-|   |-- checklist.tex            # Required checklist
+|   |-- checklist.tex             # Required checklist
 |-- ICML/                          # ICML 2026
-|   |-- icml2026.sty            # (verified, Oct 2025)
+|   |-- icml2026.sty             # (verified, Oct 2025)
 |   |-- icml2026.bst
 |   |-- algorithm.sty / algorithmic.sty / fancyhdr.sty / natbib.sty
 |   |-- example_paper.tex / .bib
 |-- CVPR/                          # CVPR 2026 (CVF/TheCVF)
-|   |-- cvpr.sty                 # (verified 2026)
+|   |-- cvpr.sty                  # (verified 2026)
 |   |-- main.tex / preamble.tex / rebuttal.tex
 |   |-- main.bib
 |   |-- ieeenat_fullname.bst
@@ -93,45 +93,45 @@ venue-compliance/assets/templates/
 |   |-- ieeenat_fullname.bst
 |   |-- sec/
 |-- ECCV/                          # ECCV 2026
-|   |-- eccv.sty                 # (from github.com/paolo-favaro/paper-template)
+|   |-- eccv.sty                  # (from github.com/paolo-favaro/paper-template)
 |   |-- eccvabbrv.sty
-|   |-- llncs.cls                # LNCS base class
+|   |-- llncs.cls                 # LNCS base class -> _shared
 |   |-- main.tex / main.bib
-|   |-- splncs04.bst
+|   |-- splncs04.bst              # -> _shared
 |   |-- ECCV_2026_Paper_Template.pdf
 |-- IJCAI/                         # IJCAI 2026
-|   |-- ijcai26.sty              # (from ijcai.org, Dec 2025)
+|   |-- ijcai26.sty               # (from ijcai.org, Dec 2025)
 |   |-- ijcai26.tex
 |   |-- ijcai26.bib
 |   |-- named.bst
 |-- ICLR/                          # ICLR (OpenReview)
-|   |-- iclr2026_conference.sty  # (from github.com/ICLR/Master-Template)
+|   |-- iclr2026_conference.sty   # (from github.com/ICLR/Master-Template)
 |   |-- iclr2025_conference.sty
 |   |-- iclr2021_conference.sty
 |   |-- iclr2020_conference.sty
 |   |-- iclr2019_conference.sty
-|-- MICRO/                        # MICRO 2026
-|   |-- main.tex                 # (from microarch.org/micro59, Feb 2026)
-|   |-- acmart.cls               # Conference-specific version
-|   |-- ACM-Reference-Format.bst
-|   |-- sample-base.bib
+|-- MICRO/                         # MICRO 2026
+|   |-- main.tex                  # (from microarch.org/micro59, Feb 2026)
+|   |-- acmart.cls                # Conference-specific version (real file)
+|   |-- ACM-Reference-Format.bst  # -> _shared
+|   |-- sample-base.bib           # -> _shared
 |-- VLDB/                          # VLDB/PVLDB
-|   |-- acmart.cls               # VLDB-specific (from github.com/cwida/pvldbstyle)
-|   |-- main.tex                 # PVLDB template
+|   |-- acmart.cls                # VLDB-specific (from github.com/cwida/pvldbstyle, real file)
+|   |-- main.tex                  # PVLDB template
 |   |-- sample.bib
-|   |-- ACM-Reference-Format.bst
+|   |-- ACM-Reference-Format.bst  # -> _shared
 |   |-- figures/
 |-- MICCAI/                        # MICCAI 2026
 |   |-- MICCAI2026-main conference paper template.tex
-|   |-- llncs.cls               # LNCS base class
-|   |-- splncs04.bst
+|   |-- llncs.cls                 # LNCS base class -> _shared
+|   |-- splncs04.bst              # -> _shared
 |   |-- fig1.eps / history.txt / readme.txt
 |   |-- (from conferences.miccai.org/2026)
 |-- NDSS/                          # NDSS 2026
-|   |-- bare_conf_NDSS2026.tex  # (from ndss-symposium.org, Jan 2026)
-|   |-- IEEEtran.cls             # Conference-specific version
+|   |-- bare_conf_NDSS2026.tex    # (from ndss-symposium.org, Jan 2026)
+|   |-- IEEEtran.cls              # Conference-specific version (real file)
 |-- SoCG/                          # SoCG (Computational Geometry)
-|   |-- socg-lipics-v2021.cls  # (from computational-geometry.org, v0.9, 2022)
+|   |-- socg-lipics-v2021.cls     # (from computational-geometry.org, v0.9, 2022)
 |   |-- (uses LIPIcs base class, line-counting instead of page-counting)
 |
 |-- [Per-Conference ACM Folders - full acmart package]

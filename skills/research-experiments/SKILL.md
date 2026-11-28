@@ -46,7 +46,7 @@ Pick the smallest design that settles the claim. Do not add experiments to fill 
 
 ## 3. Protocol Discipline
 
-These are the defects that get papers rejected, in order of frequency.
+These are the defects that get papers rejected. Check each one against the design you are about to run.
 
 - **Baseline strength.** A weak or outdated baseline proves nothing. State why each baseline is the right comparison, and cite its source.
 - **Matched protocol.** Data, split, preprocessing, resolution, training budget, and evaluation code must match. If they cannot match, say so and explain what the difference means.
@@ -92,9 +92,9 @@ Interpret mode returns: per-comparison interpretation, the supported claim stren
 **Record it before running anything.** A design that exists only in the reply is re-derived differently next session, and worse, it can be adjusted after the number arrives. In a project with a `research-pipeline` ledger, write the design down first:
 
 ```bash
-research_state.py protocol <project> --data ... --split ... --metric ... --runs 3
-research_state.py baseline <project> --name ... --locator ...
-research_state.py prereg   <project> add --prediction "<the observation you expect>" \
+research_state.py protocol   <project> --data ... --split ... --metric ... --runs 3
+research_state.py baseline   <project> --name ... --locator ...
+research_state.py prereg add <project> --prediction "<the observation you expect>" \
   --decision-rule "<what outcome counts as support, fixed now>"
 ```
 
@@ -114,8 +114,8 @@ Never start optimizing against an unknown baseline. If a baseline result cannot 
 
 When reproducing a paper or codebase, in this order:
 
-1. **Environment** — pin versions; record CUDA/driver, Python, and framework. Most "cannot reproduce" is a version drift.
-2. **Data** — verify the split, sample count, and preprocessing actually used. Silent differences here are the most common cause of a gap.
+1. **Environment** — pin versions; record CUDA/driver, Python, and framework. Check version drift first.
+2. **Data** — verify the split, sample count, and preprocessing actually used. Check this before looking at the model.
 3. **Evaluation** — run the official evaluation code, not a reimplementation, before trusting any comparison.
 4. **Training** — only then look at optimization.
 
@@ -150,8 +150,6 @@ Memory: distinguish transient activation peak from persistent parameter and opti
 Stability: loss spikes have causes (LR, warmup, data outliers, numerical range). Find the cause; do not just lower the LR.
 
 ## 10. Comparability And Reporting
-
-A result is only valid inside the protocol that produced it.
 
 - Change the code, then confirm the baseline still reproduces.
 - Never compare a run from one config against a run from another without saying so.

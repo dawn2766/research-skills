@@ -13,6 +13,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 STATE = HERE / "research_state.py"
+sys.path.insert(0, str(HERE))
+from research_state import MAX_OPEN_BRANCHES  # noqa: E402
+
+MAX_OPEN = MAX_OPEN_BRANCHES
 
 
 def run(project, *args, expect=0):
@@ -82,6 +86,27 @@ class TestInitAndAdvance(Base):
         self.assertEqual(hist["gate"], "fail")
         self.assertEqual(self.state()["stage"], "question")
 
+    def test_skipping_a_stage_needs_force(self):
+        """A gap in the record is a transition nothing checked."""
+        self.q()
+        proc = run(self.p, "advance", str(self.p), "--to", "design", expect=1)
+        self.assertIn("cannot skip", proc.stdout)
+        self.assertEqual(self.state()["stage"], "intake")
+
+    def test_forced_skip_is_recorded(self):
+        self.q()
+        run(self.p, "advance", str(self.p), "--to", "design", "--force")
+        hist = self.state()["history"][-1]
+        self.assertEqual(self.state()["stage"], "design")
+        self.assertIn("question", hist["skipped"])
+
+    def test_action_dir_order_is_accepted(self):
+        """Both `prereg add DIR` and `prereg DIR add` must work: the docs print both."""
+        self.q()
+        run(self.p, "prereg", "add", str(self.p), "--prediction", "p", "--decision-rule", "d")
+        run(self.p, "prereg", str(self.p), "add", "--prediction", "p2", "--decision-rule", "d2")
+        self.assertEqual(len(self.state()["prereg"]), 2)
+
     def test_unknown_stage_rejected(self):
         proc = run(self.p, "advance", str(self.p), "--to", "nonsense", expect=2)
         self.assertIn("unknown stage", proc.stderr)
@@ -123,6 +148,33 @@ class TestClaimGuards(Base):
         (self.p / "research.json").write_text(json.dumps(state), encoding="utf-8")
         proc = run(self.p, "check", str(self.p))
         self.assertIn("no evidence locator", proc.stdout)
+
+    def test_retired_needs_evidence_too(self):
+        """Withdrawing a claim still records what was withdrawn."""
+        proc = run(self.p, "claim", "set", str(self.p), "--id", "C1",
+                   "--status", "retired", expect=2)
+        self.assertIn("retired needs evidence", proc.stderr)
+        run(self.p, "claim", "set", str(self.p), "--id", "C1",
+            "--status", "retired", "--evidence", "log.md:1")
+        self.assertEqual(self.state()["claims"][0]["status"], "retired")
+
+
+class TestExplorationBudget(Base):
+    def test_open_branch_cap(self):
+        for index in range(MAX_OPEN):
+            run(self.p, "branch", "add", str(self.p), "--question", f"q{index}",
+                "--kill-criteria", "k", "--budget", "b")
+        proc = run(self.p, "branch", "add", str(self.p), "--question", "one too many",
+                   "--kill-criteria", "k", "--budget", "b", expect=2)
+        self.assertIn("already open", proc.stderr)
+
+    def test_closing_a_branch_frees_a_slot(self):
+        for index in range(MAX_OPEN):
+            run(self.p, "branch", "add", str(self.p), "--question", f"q{index}",
+                "--kill-criteria", "k", "--budget", "b")
+        run(self.p, "branch", "set", str(self.p), "--id", "B1", "--state", "killed")
+        run(self.p, "branch", "add", str(self.p), "--question", "fits now",
+            "--kill-criteria", "k", "--budget", "b")
 
 
 class TestLoopStages(Base):
@@ -194,6 +246,20 @@ class TestLoopStages(Base):
         proc = self.seek("advance", str(self.p), "--to", "submit", expect=1)
         self.assertIn("blocking", proc.stdout.lower())
 
+    def test_waived_item_needs_a_reason(self):
+        """`waived` without a reason is a silent pass, so it is refused."""
+        p = str(self.p)
+        self.to_red_team()
+        self.seek("review", p, "--action", "resolve", "--round", "1", "--blocking", "2")
+        self.seek("advance", p, "--to", "submit")
+        self.seek("venue", p, "--name", "ICLR", "--year", "2027", "--track", "main",
+                  "--source", "https://iclr.cc/call")
+        proc = self.seek("checklist", p, "--item", "artifact policy",
+                         "--status", "waived", expect=2)
+        self.assertIn("needs a reason", proc.stderr)
+        self.seek("checklist", p, "--item", "artifact policy", "--status", "waived",
+                  "--evidence", "not submitted this cycle")
+
     def test_each_stage_owns_its_deliverable(self):
         """A stage cannot be left before its own named artifact exists."""
         self.question_ready()
@@ -225,6 +291,26 @@ class TestGapHonesty(Base):
         self.assertEqual(warn[0]["severity"], "advisory")
         self.assertFalse(warn[0]["ok"])
         self.assertEqual(gate["status"], "advisory")
+
+    def test_assumed_gap_warns_at_later_stages(self):
+        """An assumption must not be forgotten between `gap` and `submit`."""
+        p = str(self.p)
+        run(p, "set-question", p, "--text", "q", "--falsifier", "y is flat under matched protocol",
+            "--scope", "s")
+        run(p, "advance", p, "--to", "question")
+        run(p, "advance", p, "--to", "prior_art")
+        run(p, "prior", p, "--work", "A", "--relation", "closest", "--locator", "d")
+        run(p, "prior", p, "--work", "B", "--relation", "background", "--locator", "d")
+        run(p, "advance", p, "--to", "gap")
+        run(p, "gap", p, "--text", "assumed", "--status", "assumed")
+        run(p, "advance", p, "--to", "hypothesis")
+        run(p, "hyp", p, "--mechanism", "m", "--prediction", "y rises", "--falsifier", "y flat")
+        gate = json.loads(run(p, "gate", p, "--json").stdout)
+        names = [c["check"] for c in gate["checks"]]
+        self.assertIn("the gap is still assumed, not verified", names)
+        self.assertEqual(gate["status"], "advisory")
+        # `check` reports it without failing the ledger.
+        self.assertIn("assumed", run(p, "check", p).stdout)
 
 
 class TestBackEdges(Base):

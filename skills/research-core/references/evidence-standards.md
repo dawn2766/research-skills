@@ -13,7 +13,7 @@ For each claim in scope, record: the claim, its stage, and where it is supported
 | `proposed` | Introduced as design, hypothesis, or plan | Must be worded as proposal |
 | `unknown` | — | Leave blank, do not fill |
 
-A claim that moves from `proposed` to `verified` by rephrasing alone is the defect this audit exists to catch.
+A claim that moves from `proposed` to `verified` by rephrasing alone is a finding.
 
 ## Number Identity
 
@@ -67,6 +67,4 @@ Report findings, then stop. Do not repair unless asked.
 | Minor | Imprecise, inconsistent, or unclear sourcing |
 | Note | Worth checking; not clearly a defect |
 
-Each finding: location, the claim as written, why it fails, the evidence status, and the smallest correct fix. If a claim is fine, do not list it. If everything is fine, say so in one line — do not manufacture findings to look thorough.
-
-Do not soften a blocking finding to be agreeable, and do not raise one to seem rigorous. The severity follows the evidence.
+Each finding: location, the claim as written, why it fails, the evidence status, and the smallest correct fix. If a claim is fine, do not list it. If everything is fine, say so in one line. The severity follows the evidence: do not soften a blocking finding to be agreeable, and do not raise one to seem rigorous.

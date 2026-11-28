@@ -38,75 +38,44 @@ If the official page contradicts a bundled template, **the official page wins**.
 
 ## 3. Templates
 
-LaTeX template kits ship under `assets/templates/<VENUE>/`: 139 venue directories, about 6 MB on disk, downloaded as a batch on **2026-05-20** (see `assets/templates/download_log.txt` for what was fetched).
+LaTeX template kits ship under `assets/templates/<VENUE>/`, one directory per venue. `assets/templates/download_log.txt` records what was fetched and when.
 
-**They are a snapshot, not an authority.** Style files change between cycles, and a kit fetched in May cannot be assumed current for a later submission. Treat the bundled template as a starting point and the official author kit for *this* year as the requirement. If they differ, the official kit wins.
+**They are a snapshot, not an authority.** A bundled kit is a starting point; the official author kit for *this* submission cycle is the requirement. Where they differ, the official kit wins.
 
-**Some files are pointers, not content.** Most venues ship the same publisher files (`acmart.cls`, `IEEEtran.cls`, `llncs.cls`, `ACM-Reference-Format.bst`, the sample PDFs). Those bytes are stored once under `assets/templates/_shared/`, and the redundant copies are 3-line pointer files that begin with `# Identical to _shared/<hash>.<ext>`. A pointer's own size is 90–360 bytes (mean ≈216), which is how you recognize one.
+**Some files are pointers, not content.** Most venues ship the same publisher files (`acmart.cls`, `IEEEtran.cls`, `llncs.cls`, `ACM-Reference-Format.bst`, the sample PDFs). Those bytes are stored once under `assets/templates/_shared/`, and the redundant copies are three-line pointer files whose first line is `# Identical to _shared/<hash>.<ext>`. Every pointer is under 220 bytes and has exactly three lines, which is how you recognize one.
 
 All commands in this section use paths relative to **this skill's base directory** — the directory the `skill` tool reported when it loaded. `cd` there first, or prefix each path with that base directory; a relative path run from the workspace silently misses.
 
 Consequences you must handle:
 
 - **Never treat a pointer as the file.** Copying `assets/templates/ACM/acmart.cls` into a project gives you a text comment, not a LaTeX class, and the build fails with a confusing error.
-- **Resolve it first.** Read the first line, take everything after `# Identical to `, and copy that path instead. The manifest `assets/templates/_shared/MANIFEST.json` already holds every mapping, so the most portable route needs no text parsing at all:
+- **Resolve it first.** `assets/templates/_shared/MANIFEST.json` maps every pointer path to its target, so the portable route is a lookup rather than text parsing:
 
 ```bash
-# portable: ask the manifest (path -> _shared target), works in any shell or from Python
+# ask the manifest: path -> _shared target
 python -c "import json;m=json.load(open('assets/templates/_shared/MANIFEST.json'));print(m['ACM/acmart.cls'])"
 ```
 
-```bash
-# if you have real findutils/gnu coreutils (Linux, macOS, Git Bash, WSL)
-head -1 assets/templates/ACM/acmart.cls        # -> # Identical to _shared/7665b2a4...cls
-cp assets/templates/$(sed -n '1s/^# Identical to //p' assets/templates/ACM/acmart.cls) ./acmart.cls
-```
-
-```powershell
-# Windows PowerShell: head/sed are absent, so read the line and copy explicitly
-$p = 'assets/templates/ACM/acmart.cls'
-$target = (Get-Content $p -TotalCount 1) -replace '^# Identical to ', ''
-Copy-Item (Join-Path 'assets/templates' $target) './acmart.cls'
-Get-Content './acmart.cls' -TotalCount 1   # verify it is real content, not another pointer
-```
-
-- **A venue that has a genuinely distinct version keeps a real file.** If a venue's `acmart.cls` differs from the common one, it is stored in full at that venue's path and that is the one to use — pointers always exist only where the bytes are identical to another copy. So: use the file if it is real; resolve it if it starts with `# Identical to`.
+- **A venue that has a genuinely distinct version keeps a real file.** If a venue's `acmart.cls` differs from the common one, it is stored in full at that venue's path and that is the one to use — pointers exist only where the bytes are identical to another copy. So: use the file if it is real; resolve it if it starts with `# Identical to`.
 - **Full mapping:** `assets/templates/_shared/MANIFEST.json` lists every pointer path and its target; it is authoritative if you need to check one.
 
-The deduplication is byte-exact and verified: all 859 original paths still exist, and every pointer resolves to content with the same SHA-256.
-
-**Find files without listing the tree.** The directory is large; never enumerate it recursively into context. Locate a specific path directly:
+**Find files without listing the tree.** The directory is large; never enumerate it recursively into context. List one level, or one venue:
 
 ```bash
-# what venue directories exist (names only, one level)
-ls assets/templates
-
-# what this venue actually ships
-ls assets/templates/CVPR
+ls assets/templates            # venue directories
+ls assets/templates/CVPR       # what this venue ships
 ```
 
-To find a class or style file by name, do not assume Unix `find` exists — on Windows `find` resolves to the Windows `FIND.EXE`, which does not take `-name`/`-maxdepth` and exits with an error. Pick whichever exists:
-
-```bash
-# any platform with a real findutils (Linux, macOS, Git Bash, WSL)
-find assets/templates/NeurIPS -maxdepth 1 \( -name '*.sty' -o -name '*.cls' \)
-
-# Windows PowerShell — preferred when `find` is the Windows builtin
-Get-ChildItem assets/templates/NeurIPS -File | Where-Object { $_.Extension -in '.sty', '.cls' }
-```
-
-Note the parentheses: `-maxdepth 1 -name '*.sty' -o -name '*.cls'` without them lets `find` break out of the depth limit for the second branch.
-
-Resolve the actual file before using a name:
+Resolve the actual file before using a name. A venue's directory mixes real files and pointers, so:
 
 1. List only that venue's directory.
 2. Read its `README.md` if present.
-3. Identify the real class, `.sty`, and `.bst` files.
+3. Identify the real class, `.sty`, and `.bst` files — a first line of `# Identical to` means resolve it through the manifest first.
 4. Use those exact filenames in the preamble.
 
-Do not name a style file from memory — a plausible-looking `\usepackage{iclr2027_conference}` when only a 2026 file exists fails the build and wastes a day. Verify the file exists, then use it.
+Do not name a style file from memory — a plausible-looking `\usepackage{iclr2027_conference}` when only a 2026 file exists fails the build. Verify the file exists, then use it.
 
-Copy the template into the project rather than editing it in place, and keep the class files alongside the `.tex` so the build is reproducible. If the copied file starts with `# Identical to`, resolve it to the real one first.
+Copy the template into the project rather than editing it in place, and keep the class files alongside the `.tex` so the build is reproducible.
 
 **Check the toolchain before promising a build.** Expect MiKTeX or TeX Live with `pdflatex`/`xelatex`/`latexmk`, plus `ctex` for Chinese, and Poppler (`pdftotext`, `pdfinfo`) for the anonymity grep. Verify rather than assume:
 

@@ -36,7 +36,7 @@ An unattended loop stops — and reports — when any of these fire:
 
 1. **A kill criterion fired.** The branch is closed as `killed` and reported with what it ruled out.
 2. **The budget is exhausted.** State the budget and what was learned per unit of it.
-3. **Two consecutive iterations produced no new ledger record.** This is the important one. Continued work with nothing to show is drift; the next action is a `decision` record explaining the stall, not a third attempt.
+3. **Two consecutive iterations produced no new ledger record.** Continued work with nothing to show is drift; the next action is a `decision` record explaining the stall, not a third attempt.
 4. **A gate has failed twice for the same reason.** The second failure means the prescribed fix was wrong. Escalate rather than retry.
 5. **Evidence conflicts with a recorded claim.** Stop and resolve; do not let the claim stand while you investigate elsewhere.
 

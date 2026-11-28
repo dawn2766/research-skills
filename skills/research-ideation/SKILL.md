@@ -47,7 +47,6 @@ Score the dimensions that exist for this idea. Do not force a fixed rubric.
 | Scope | It needs three papers' worth of work to say one thing |
 
 Two hard checks that catch most bad ideas:
-
 - **Defeat test.** Name the observation that would show the idea is wrong. If nothing could, the idea is not scientific yet.
 - **Prior-art test.** Name the closest existing work and the specific difference. If you cannot name one, the field may not exist — or you have not looked.
 
@@ -60,7 +59,7 @@ Verdict shapes:
 - **Reframe** — the real contribution is different from what the user described.
 - **Drop** — state the specific reason, and what would have to change.
 
-Do not soften a drop into a pursue-if to be agreeable, and do not manufacture a fatal flaw to look rigorous.
+Do not soften a drop into a pursue-if to be agreeable, and do not manufacture a fatal flaw to look rigorous. The assessment follows the evidence, not the mood of the conversation.
 
 ## 3. Develop
 

@@ -28,7 +28,7 @@ Then pick the mode:
 - **Whole manuscript** — follow §4.
 - **Compress / page fit** — follow §5.
 - **Translate** — follow §6.
-- **Slides from a paper** — this skill writes the beats and the words on each slide (see `references/section-guide.md` § Cover Letter, Slides, Poster Text). Building the deck file is a layout task: `python-pptx` or the environment's presentation tooling, with figure placement covered by `paper-figures`.
+- **Slides from a paper** — this skill writes the beats and the words on each slide (see `references/section-guide.md` § Cover Letter, Slides, Poster Text). Assembling the deck file is a layout task outside this family; figure placement is covered by `paper-figures`.
 
 Naming a venue does not impose a page limit. Read §5 only when fitting is requested.
 
@@ -65,21 +65,11 @@ Hard prohibitions — these are what make a draft unusable:
 
 ## 4. From Materials To A Full Draft
 
-| Phase | Work | Done when |
-| --- | --- | --- |
-| Content | Write every section substantively | Explanations cover the supplied science |
-| Align | Check claim–evidence, terminology, numbers, definitions across sections | No unresolved contradiction is stated as fact |
-| Fit | Apply the venue's length | The core explanation survived |
+Content first, then align, then fit. Do not compress before the content exists, and do not leave the draft as an outline.
 
-Do not compress before the content exists. Do not leave the draft as an outline.
+When results are not available yet: write everything that does not depend on the missing outcome, leave missing values as placeholders, and leave the dependent analysis unwritten. A rationale for a mechanism is not a result, and it does not need a closing note that experiments are pending. Placeholders: `\emptycell` (defined once as `\textemdash`) or `—` in Markdown; `N/A` only for genuinely inapplicable. Missing, zero, failed, and not-applicable are four different states.
 
-**Results not available yet.** Default behaviour: write everything that does not depend on the missing outcome, leave missing values as placeholders, and leave the dependent analysis unwritten. A rationale for a mechanism is not a result, and it does not need a closing note that experiments are pending.
-
-Placeholders: `\emptycell` (defined once as `\textemdash`) or `—` in Markdown. Use `N/A` only for genuinely inapplicable. Missing, zero, failed, and not-applicable are four different states.
-
-When the user explicitly wants a complete draft with results still to come, fill outcome-dependent passages with conditional analysis that names what observation would support which reading, and label the artifact `Results-pending draft / 结果待填初稿`. Never invent numbers to make it read smoothly.
-
-Full rules including conflicting materials and the alignment gate: `references/materials-to-draft.md`.
+Full workflow including conflicting materials, the results-pending variants, and the alignment gate: `references/materials-to-draft.md`.
 
 ## 5. Compress And Fit
 

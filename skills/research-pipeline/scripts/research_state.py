@@ -56,6 +56,8 @@ CLAIM_STATUS = ["proposed", "tested", "supported", "contradicted",
                 "inconclusive", "scope_limited", "retired"]
 TERMINAL = {"supported", "contradicted", "inconclusive", "scope_limited", "retired"}
 NEEDS_EVIDENCE = {"tested", "supported", "contradicted", "scope_limited"}
+# Exploration is a budget, so the cap is enforced rather than advised.
+MAX_OPEN_BRANCHES = 3
 
 
 # --------------------------------------------------------------------------- io
@@ -209,7 +211,7 @@ def evaluate_gate(state: dict, stage: str) -> dict:
         chk("decision rule pre-registered",
             any(_nonempty(p.get("decision_rule")) for p in design_pregs),
             "no pre-registered rule: any result will read as support",
-            "prereg DIR add --stage design --prediction ... --decision-rule ...")
+            "prereg add DIR --stage design --prediction ... --decision-rule ...")
         base = state.get("baselines") or []
         chk("baseline named with a locator",
             len(base) >= 1 and all(_nonempty(b.get("locator")) for b in base),
@@ -238,20 +240,20 @@ def evaluate_gate(state: dict, stage: str) -> dict:
         measured = [c for c in claims if c["status"] in NEEDS_EVIDENCE]
         chk("a claim carries evidence", bool(measured),
             f"{len(measured)} claim(s) at tested-or-beyond",
-            "claim DIR add --text ...; claim DIR set --id C1 --status tested --evidence <path:line>")
+            "claim add DIR --text ...; claim set DIR --id C1 --status tested --evidence <path:line>")
         naked = [c["id"] for c in measured if not c.get("evidence")]
         chk("no measured claim without evidence", not naked,
             f"claims without evidence: {', '.join(naked) if naked else 'none'}",
-            "claim DIR set --id <id> --evidence <locator>")
+            "claim set DIR --id <id> --evidence <locator>")
     elif stage == "claim":
         asserted = [c for c in claims if c.get("asserted")]
         open_ = [c["id"] for c in asserted if c["status"] not in TERMINAL]
         chk("at least one claim exists", bool(claims),
             "no claim recorded; analysis produced numbers but no assertion",
-            "claim DIR add --text '...' --falsifier '...'")
+            "claim add DIR --text '...' --falsifier '...'")
         chk("no asserted claim is left unadjudicated", not open_,
             f"{len(asserted)} asserted; unadjudicated: {', '.join(open_) if open_ else 'none'}",
-            "claim DIR set --id <id> --status supported|contradicted|inconclusive|scope_limited")
+            "claim set DIR --id <id> --status supported|contradicted|inconclusive|scope_limited")
     elif stage == "write":
         chk("a draft artifact exists",
             any(a.get("kind") in ("draft", "manuscript") for a in artifacts),
@@ -260,7 +262,7 @@ def evaluate_gate(state: dict, stage: str) -> dict:
         uncompared = [p["id"] for p in preregs if not p.get("observed")]
         chk("pre-registered predictions were compared to outcomes", not uncompared,
             f"uncompared: {', '.join(uncompared) if uncompared else 'none'}",
-            "prereg DIR compare --id P1 --observed ... --matched yes|no",
+            "prereg compare DIR --id P1 --observed ... --matched yes|no",
             severity="advisory")
     elif stage == "red_team":
         reviews = state.get("reviews") or []
@@ -272,7 +274,7 @@ def evaluate_gate(state: dict, stage: str) -> dict:
             left = int(last.get("blocking", 0)) - int(last.get("blocking_resolved", 0))
             chk("no unresolved blocking finding", left <= 0,
                 f"round {last['round']}: {left} blocking finding(s) unresolved",
-                "review DIR resolve --round <n> --blocking <resolved>")
+                "review DIR --action resolve --round <n> --blocking <resolved>")
     elif stage == "submit":
         venue = state.get("venue") or {}
         missing = [f for f in ("name", "year", "track", "source", "checked")
@@ -285,6 +287,16 @@ def evaluate_gate(state: dict, stage: str) -> dict:
         chk("checklist items pass or are explicitly waived", len(items) >= 3 and not bad,
             f"{len(items)} item(s); failing: {', '.join(bad) if bad else 'none'}",
             "checklist DIR --item 'page limit' --status pass --evidence ...")
+
+    # An assumed gap is not re-checked by later stages' gates, so warn about it
+    # on every gate until it is verified. Otherwise the assumption is forgotten
+    # between `gap` and `submit`.
+    gap = state.get("gap") or {}
+    if stage not in ("intake", "question", "prior_art") and _nonempty(gap.get("text")) \
+            and gap.get("status") != "verified":
+        chk("the gap is still assumed, not verified", False,
+            f"status={gap.get('status') or 'missing'}; an assumed gap may not carry a paper",
+            "gap DIR --status verified --basis <locators>", severity="advisory")
 
     blocking = [c for c in checks if not c["ok"] and c["severity"] == "block"]
     advisory = [c for c in checks if not c["ok"] and c["severity"] == "advisory"]
@@ -315,6 +327,10 @@ def consistency(state: dict) -> list[dict]:
     for prereg in state.get("prereg") or []:
         if not _nonempty(prereg.get("decision_rule")):
             add("major", f"{prereg['id']} has no decision rule; the outcome cannot contradict it")
+    gap = state.get("gap") or {}
+    if _nonempty(gap.get("text")) and gap.get("status") != "verified":
+        add("minor", "the gap is assumed, not verified",
+            "gap DIR --status verified --basis <locators>")
     for branch in state.get("branches") or []:
         if branch.get("state") == "open" and not _nonempty(branch.get("kill_criteria")):
             add("major", f"branch {branch['id']} is open with no kill criteria",
@@ -437,6 +453,10 @@ def cmd_prereg(args):
         pid = args.id or f"P{len(items) + 1}"
         if any(p["id"] == pid for p in items):
             die(f"prereg {pid} already exists")
+        if not _nonempty(args.prediction):
+            die("a pre-registration needs --prediction; it is the observation to be tested")
+        if not _nonempty(args.decision_rule):
+            die("a pre-registration needs --decision-rule; without it any result reads as support")
         items.append({"id": pid, "stage": args.stage, "prediction": args.prediction,
                       "decision_rule": args.decision_rule, "at": now(),
                       "observed": None, "matched": None})
@@ -492,8 +512,9 @@ def cmd_claim(args):
     if args.status:
         if args.status == "tested" and target["status"] == "proposed" and not args.evidence:
             die("moving to tested needs --evidence; an untested claim cannot be 'tested'")
-        if args.status in TERMINAL - {"retired"} and not (args.evidence or target["evidence"]):
-            die(f"{args.status} needs evidence; the status would outrun the record")
+        if args.status in TERMINAL and not (args.evidence or target["evidence"]):
+            die(f"{args.status} needs evidence; a withdrawn claim still needs the "
+                f"record of what was withdrawn and why")
         # A status change never silently clears `asserted`: an asserted claim
         # that comes out contradicted is still in the deliverable, and the paper
         # may be the negative result. Use --unassert to drop it.
@@ -537,6 +558,11 @@ def cmd_branch(args):
     state = load(project)
     branches = state.setdefault("branches", [])
     if args.action == "add":
+        opened = [b for b in branches if b.get("state") == "open"]
+        if len(opened) >= MAX_OPEN_BRANCHES:
+            die(f"{len(opened)} branches are already open; close one before opening another. "
+                f"An unbounded set of open directions is how the budget gets consumed "
+                f"instead of decided.")
         bid = f"B{len(branches) + 1}"
         branches.append({"id": bid, "question": args.question,
                          "kill_criteria": args.kill_criteria or "",
@@ -614,6 +640,8 @@ def cmd_venue(args):
 def cmd_checklist(args):
     project = Path(args.dir).resolve()
     state = load(project)
+    if args.status == "waived" and not _nonempty(args.evidence):
+        die("a waived item needs a reason in --evidence; silence is not a waiver")
     items = state.setdefault("checklist", [])
     items = [i for i in items if i["item"] != args.item]
     items.append({"item": args.item, "status": args.status,
@@ -629,8 +657,10 @@ def cmd_gate(args):
     stage = args.stage or state["stage"]
     result = evaluate_gate(state, stage)
     if args.json:
-        # --json always exits 0: the payload carries the status, and a machine
-        # consumer that treats a failing gate as a crashed command is wrong.
+        # --json exits 0 whenever the gate was evaluated, however it came out:
+        # the payload carries the status, and a machine consumer that treats a
+        # failing gate as a crashed command is wrong. A missing or corrupt
+        # ledger still exits 2, because then no gate was evaluated at all.
         print_json(result)
         return 0
     print(f"gate {stage}: {result['status'].upper()} "
@@ -655,6 +685,10 @@ def cmd_advance(args):
         die(f"cannot advance {current} -> {target}; use `back` for a re-entry")
     # Leaving a stage requires that stage's deliverable, not the next one's.
     gate = evaluate_gate(state, current)
+    # Skipping a stage is an unverified transition by definition: the gate of
+    # each skipped stage never ran. It is recorded as such rather than allowed
+    # silently, and it is never a way to reach a stage whose own gate failed.
+    skipped = STAGES[STAGE_INDEX[current] + 1:STAGE_INDEX[target]]
     if gate["status"] == "fail" and not args.force:
         print(f"cannot leave {current}: gate FAIL")
         for check in gate["checks"]:
@@ -663,10 +697,16 @@ def cmd_advance(args):
                 if check["hint"]:
                     print(f"       -> {check['hint']}")
         return 1
-    if gate["status"] == "fail":
-        print(f"WARNING: leaving {current} on a failing gate. The transition is recorded as unverified.")
+    if skipped and not args.force:
+        print(f"cannot skip {', '.join(skipped)}: use `back` to return, or "
+              f"`advance --to {skipped[0]}` to take the stages in order")
+        return 1
+    if gate["status"] == "fail" or skipped:
+        why = "a failing gate" if gate["status"] == "fail" else f"skipped {', '.join(skipped)}"
+        print(f"WARNING: leaving {current} on {why}. The transition is recorded as unverified.")
     state["history"].append({"at": now(), "from": current, "to": target,
-                             "gate": gate["status"], "note": args.note or ""})
+                             "gate": gate["status"], "note": args.note or "",
+                             "skipped": skipped})
     state.setdefault("journal", []).append(
         {"at": now(), "event": f"stage {current} -> {target} ({gate['status']})"})
     state["stage"] = target
@@ -776,6 +816,38 @@ def cmd_log(args):
 
 
 # ---------------------------------------------------------------------- entry
+
+# Subcommands whose first positional is an action, plus the positional that
+# follows it. `prereg add P1` is the canonical form; `prereg P1 add` is accepted
+# because the argument order is easy to write the other way round, and an
+# argparse error on a command the docs print verbatim reads as a broken tool.
+ACTION_COMMANDS = {
+    "prereg": ("add", "compare", "list"),
+    "claim": ("add", "set", "list"),
+    "branch": ("add", "set"),
+}
+
+
+def _normalize_argv(argv: list[str]) -> list[str]:
+    """Move a leading directory argument after the action.
+
+    `prereg <dir> add ...` -> `prereg add <dir> ...`, for the three subcommands
+    that take an action. Anything already in canonical order is untouched.
+    """
+    if not argv or argv[0] not in ACTION_COMMANDS:
+        return argv
+    actions = ACTION_COMMANDS[argv[0]]
+    for index, token in enumerate(argv[1:], start=1):
+        if token.startswith("-"):
+            return argv
+        if token in actions:
+            return argv
+        # First non-flag token is not an action: it is the directory.
+        if len(argv) > index + 1 and argv[index + 1] in actions:
+            return [argv[0], argv[index + 1], token, *argv[index + 2:]]
+        return argv
+    return argv
+
 
 def build_parser():
     parser = argparse.ArgumentParser(
@@ -937,7 +1009,7 @@ def main(argv=None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stderr.reconfigure(encoding="utf-8")
-    args = build_parser().parse_args(argv)
+    args = build_parser().parse_args(_normalize_argv(sys.argv[1:] if argv is None else argv))
     return args.func(args) or 0
 
 

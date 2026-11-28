@@ -33,7 +33,7 @@ Work through these in order; earlier items dominate the verdict.
 
 ## 3. Evidence Checks That Matter Most
 
-Most rejections are here, not in prose.
+Rejections trace to these far more often than to prose quality; check them first.
 
 - **Claim–evidence match.** For each headline claim, name the table, figure, or theorem that supports it. If none, that is the blocking finding.
 - **Baseline strength.** Is the strongest available baseline present, recent, and cited? A weak baseline invalidates the comparison, not just weakens it.
@@ -83,12 +83,7 @@ Each finding: location, what is wrong, why it matters, and the smallest fix. Fin
 
 ## 6. Honesty Rules
 
-- Do not adjust severity to be agreeable, and do not invent problems to appear thorough.
-- Do not penalize a paper for lacking something its contribution does not require.
-- Do not ask for experiments that cannot change the conclusion.
-- If the work is sound, say so in one line and stop.
-- Distinguish `this is wrong` from `I would have done it differently`.
-
+Severity follows the evidence: do not soften a finding to be agreeable, do not raise one to seem thorough, and do not penalize a paper for lacking something its contribution does not require. Do not ask for experiments that cannot change the conclusion. Distinguish `this is wrong` from `I would have done it differently`. If the work is sound, say so in one line and stop.
 ## Version Comparison
 
 When comparing revisions, review the delta: which prior findings were resolved, which were not, and whether the new text introduced new problems. Do not re-review from scratch, and do not credit a fix that only restates the claim.

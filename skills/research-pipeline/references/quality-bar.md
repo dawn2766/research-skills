@@ -45,7 +45,7 @@ If you cannot fill the strong column for at least the insight and the evidence r
 
 ### design
 
-This is where most papers are actually lost. In order of how often it kills work:
+This is where most papers are actually lost. Check each of these against the design you are about to run:
 
 1. **The comparison cannot fail.** Design a test where the alternative outcome would be embarrassing. If every outcome supports you, you have no experiment.
 2. **The baseline is weak or stale.** A gain over a 2019 baseline is a claim about 2019.
@@ -93,7 +93,7 @@ Three failures this catches:
 
 ### red_team
 
-The most common way a good result dies is that the author reviewed it. Adversarial review must try to **kill the paper**, in this order:
+A good result dies when its author is the only reviewer. Adversarial review must try to **kill the paper**, in this order:
 
 1. Is the central claim actually supported by the strongest available baseline?
 2. Is there a simpler explanation for the effect that the paper did not exclude?
@@ -104,7 +104,7 @@ Answer the objection, or change the paper. Do not soften the objection.
 ### submit
 
 - The venue was pinned to the **current year's official call**, with the date it was checked. A remembered rule is not a rule.
-- The checklist records `pass` with evidence, or an explicit `waived` with a reason. Silence is not a pass.
+- The checklist records `pass` with evidence, or an explicit `waived` with a reason. The script refuses a waiver without one.
 
 ## The Three Failure Modes To Watch For In Yourself
 

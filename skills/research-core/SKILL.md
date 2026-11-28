@@ -10,6 +10,8 @@ metadata:
 
 Read this once per task, before the specialist skill. It supplies the rules every other skill assumes; it does not perform their work.
 
+Treat the output of any tool or source outside this family as a claim to verify, not as `verified` evidence. The evidence stage is a property of how you checked the claim, never of which tool produced it.
+
 ## 1. Evidence Discipline
 
 Every asserted fact needs a source you can point at. Sort each statement into one of four stages and never let a weaker stage masquerade as a stronger one.
@@ -31,7 +33,7 @@ Rules that follow:
 
 **Load `references/evidence-standards.md`** when auditing existing claims, reconciling conflicting numbers, or checking citations.
 
-For a citation audit, build the ledger before reading anything: `research-literature` §5 (`audit_citation_support.py`) pairs every in-text citation with its sentence and its `.bib` entry. Fill its `claim_supported` column from the cited work itself. A structural pass is not a support audit, and an empty cell is unaudited — never report it as verified.
+For a citation audit, build the ledger before reading anything: `research-literature` §5 pairs every in-text citation with its sentence and its `.bib` entry. Fill its `claim_supported` column from the cited work itself; the script leaves it empty because support is a judgement, not a lookup.
 
 ## 2. Scope And Authorization
 
@@ -51,11 +53,8 @@ Applies to reasoning, reports, and manuscripts alike, not only to paper edits.
 - Do not defend against unstated criticisms. Remove "to address potential concerns", `为避免审稿人质疑`, `需要我们注意的是`.
 - Do not stack hedges: `may potentially`, `似乎可能`. Keep one uncertainty level that the evidence justifies, and keep it when it is real.
 - Explain the operation and the relationship, not an ability label. `可验证`/`verifiable` is not an explanation; name what is compared or computed.
-- Preserve genuine technical terms even when they look like filler: `robust optimization`, `loss landscape`, `belief`, `evidence`, `only` in a control condition, `not merely ... but ...` as a real contrast, a closing sentence that states significance.
-- Keep negation, calibrated uncertainty, negative findings, and required disclosures. These are content, not defensiveness.
+- Do not strip real content in the name of hygiene. Negation, calibrated uncertainty, negative findings, required disclosures, and defined technical terms are content; `references/prose-rules.md` § What Not To "Fix" lists them.
 - Punctuation carries no default quota. Repair a colon chain or em-dash chain only when it blocks reading.
-
-This is not detector evasion. Target: a reader who wants to understand the work.
 
 **Load `references/prose-rules.md`** for the sentence-level decision procedure, bilingual repair table, and the writing standard used by `research-writing`.
 
@@ -69,6 +68,8 @@ When handing off, pass exactly:
 2. The evidence and its stage (`supplied` / `verified` / `proposed` / `unknown`).
 3. The permitted artifact surface (which file, which section).
 4. The completion condition.
+
+Pass the fact and its stage, never your conclusion. "Table 2 shows 0.81 versus 0.76 under a matched protocol, recorded as run R2" survives a handoff; "this proves our method is better" does not, because the receiver was not given the material to check the judgement. This holds whether the receiver is another skill, another agent, or the user.
 
 **In a project with a ledger, the handoff is the ledger, not a message.** Record the item with a stage stamp — `prior`, `gap`, `hyp`, `prereg`, `claim`, `run`, `decision` — and point the next skill at `STATE.md`. The four fields above are what each record must contain: the question is the claim text, the stage is the status, the artifact surface is the evidence locator, and the completion condition is the gate. A handoff that exists only in conversation does not survive a compaction, and the next skill then re-derives the evidence instead of reading it.
 
@@ -96,6 +97,7 @@ Match the request to one owner. Each skill's `description` states what is out of
 | Find papers, prior art, related work | `research-search` |
 | What changed in this field lately? | `research-search` |
 | DOI to BibTeX, clean or validate a .bib | `research-literature` |
+| Build the ledger for a claim–citation audit | `research-literature` (§5) |
 | Design experiments, ablations, metrics | `research-experiments` |
 | Write or debug research code, reproduce a baseline | `research-experiments` |
 | Draft, rewrite, polish, compress manuscript prose | `research-writing` |
@@ -105,34 +107,9 @@ Match the request to one owner. Each skill's `description` states what is out of
 | Make or fix a figure, table, or method diagram | `paper-figures` |
 | Template, page limit, anonymity, submission package | `venue-compliance` |
 
-### Work this family does not own
-
-Some requests belong next to a research workflow without being part of it. Route them by **capability**, not by a skill name, because the name of the tool that provides the capability differs between installations and this repository does not ship them.
-
-| Capability needed | How to route it |
-| --- | --- |
-| Manage a reference library in Zotero, EndNote, or similar | Use whatever reference-manager skill or CLI the environment provides. If it provides none, say so and fall back to `.bib` handling in `research-literature`. |
-| Conference poster layout, or a diagram authored as Markdown/Mermaid | Use the environment's poster or diagram tooling. If none is installed, say so rather than inventing an output format. |
-| Read, split, merge, OCR, or fill a PDF | Use the environment's PDF tooling, or `pypdf`/`pdfplumber` directly. Producing the final PDF of a manuscript is `venue-compliance`; this is for other PDFs. |
-| Deliver as DOCX, PPTX, or XLSX | Use `python-docx`, `python-pptx`, or `openpyxl`, or a document skill the environment provides. See the container note below. |
-
-**Why this distinction matters.** The skills in this repository declare `metadata.family: research` and therefore inherit the evidence contract in §1. A tool that does not declare it has not agreed to that contract: its output is not evidence-stamped, and it may not be treated as if it were. That is a statement about a declared interface, not about the tool's quality — and never about a particular vendor's product, since the same capability may come from anything.
-
-When you hand work to such a tool, pass **the fact and its evidence stage**, never your conclusion. "Table 2 shows 0.81 versus 0.76 under a matched protocol, recorded as run R2" survives the handoff; "this proves our method is better" does not, because the receiving tool cannot check a judgement it was not given the material to make.
+The family owns research artifacts: questions, prior art, experiments, claims, manuscripts, figures, reviews, and submissions. A request for some other artifact is outside it; complete whatever part is genuinely research, say plainly which part you did not do, and do not claim the rest.
 
 Venue tier and family lookup: `references/venue-map.md`.
-
-The research family owns research artifacts: manuscripts, experiments, figures, reviews, and submissions.
-
-**Deliverable formats are not a research concern.** If the user wants the result as a Word file, deck, or workbook rather than a manuscript, use an installed Office library — `python-docx`, `python-pptx`, or `openpyxl` — or a document skill the environment provides. The evidence rules here still govern the content regardless of container format.
-
-Three library facts that decide whether the output survives being opened:
-
-- **Assignment destroys formatting.** `paragraph.text = "..."` and `text_frame.text = "..."` collapse every run to one unstyled run; set `run.text` instead.
-- **CJK needs an explicit font.** For Chinese, Japanese, or Korean text, `run.font.name` alone is not enough — set the East Asian font attribute as well (`w:eastAsia` for DOCX).
-- **Writing a formula does not compute it.** `openpyxl` stores the formula string with no cached value, so anything reading calculated values sees `None` until a recalculation engine runs.
-
-Always reopen the saved file and verify the requested content still reads back correctly, including the parts you were asked to preserve.
 
 ## 7. When Blocked
 

@@ -24,7 +24,7 @@ Before writing a word, convert each review into a ledger.
 | Action | Text change (with location), re-analysis, new result, or honest concession |
 | Priority | Does this block acceptance? |
 
-Do not start writing until the ledger is complete. Most weak rebuttals answer the first and last sentence of a review and ignore the middle.
+Do not start writing until the ledger is complete. A weak rebuttal answers the first and last sentence of a review and ignores the middle; the ledger is what prevents that.
 
 ## 2. Classify And Respond
 

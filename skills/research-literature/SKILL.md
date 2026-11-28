@@ -14,9 +14,10 @@ Load `research-core` first. This skill owns the `.bib` file. It does not search 
 | The task | Where |
 | --- | --- |
 | Find papers, prior art, related work, track new work | `research-search` |
-| Turn a DOI / arXiv ID / PMID into a BibTeX entry | §2 |
+| Turn a DOI into a BibTeX entry | §2 |
+| Turn a PMID, arXiv ID, or publisher URL into a BibTeX entry | §2 — it resolves to a DOI first, or hands the lookup to `research-search` |
 | Clean, deduplicate, or renormalize an existing `.bib` | §3 |
-| Check a citation list for duplicates, missing entries, or broken identifiers | §4 |
+| Check a citation list for duplicates, missing fields, or broken identifiers | §4 |
 | Build the ledger for a claim–citation audit | §5 |
 | Decide whether a citation supports the sentence it is attached to | read the cited work — the ledger in §5 makes this tractable, the judgement is yours |
 
@@ -70,22 +71,26 @@ python scripts/format_bibtex.py refs.bib -o fixed.bib     # write elsewhere
 python scripts/format_bibtex.py refs.bib --in-place       # overwrite the input
 ```
 
-Normalizes field order and spacing, sorts, and removes duplicates. Writing is **opt-in**: without `--output` or `--in-place` it prints the result and leaves the input untouched.
+Writing is **opt-in**: without `-o` or `--in-place` the result goes to stdout and the input is untouched.
 
-Deduplication rules to apply when the script reports near-duplicates rather than exact ones:
+Normalizes field order and spacing. Sorting and deduplication are **opt-in**: `--sort key|year|author|title` and `--deduplicate`. A plain run leaves the entry order and every duplicate untouched, so do not report a file clean after one.
+
+Deduplication is exact: same DOI, or same citation key. Near-duplicates — same title under two keys, a preprint and its published version — are not detected and stay your judgement:
 
 - Same DOI or arXiv ID under two keys → one entry, keep the key the manuscript already cites.
 - Same title, different venue → almost always a preprint and its published version. Keep the published one unless the user needs the preprint.
 - Same work under different capitalization or punctuation → same entry.
+- Different sources with different key conventions hide duplicates → `--rekey` first, then deduplicate.
 
 ## 4. Validating A Citation List
 
 ```bash
 python scripts/validate_citations.py refs.bib               # structural checks only
 python scripts/validate_citations.py refs.bib --check-dois  # also resolve identifiers
+python scripts/validate_citations.py refs.bib --manuscript paper.tex   # also align with a manuscript
 ```
 
-Reports duplicate keys, entries never cited, citations with no matching entry, malformed or missing required fields, and (with `--check-dois`) identifiers that do not resolve.
+Reports duplicate keys, malformed or missing required fields, and (with `--check-dois`) identifiers that do not resolve. Uncited entries and citations with no matching entry require `--manuscript`; a bare run cannot see a manuscript and does not report them.
 
 What a clean run does **not** establish: that the cited work says what the sentence claims. Structural validity is not content validity — a perfectly formed entry can support nothing.
 
@@ -126,4 +131,4 @@ Deliver the modified or generated `.bib`, plus a short note on what changed: ent
 - **Finding papers, prior art, related work, tracking new work** → `research-search`.
 - **Auditing whether a manuscript's claims are supported by its citations** → `research-core` (evidence audit).
 - **Writing related-work prose** → `research-writing`.
-- **Managing a reference library in Zotero, EndNote, or a similar manager** → that library's own tooling or skill if the environment provides one; otherwise stay here. This skill owns the `.bib` file, not the account behind it.
+- **Managing a reference library in Zotero, EndNote, or a similar manager** → outside this family; this skill owns the `.bib` file, not the account behind it.

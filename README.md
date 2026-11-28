@@ -75,19 +75,25 @@ research_state.py prereg add my-paper \
   --decision-rule "supported 当且仅当配对 bootstrap 95% CI 排除 0"
 ```
 
+缺 `--prediction` 或 `--decision-rule` 会被直接拒绝：一条任何结果都推翻不了的预注册不是实验。
+
 跑完之后比对。`matched no` 不是项目失败，它是你能产出的最有价值的记录——前提是规则没在看完数字后被人改过。
 
-**3. 断言必须带证据。** `claim set --status supported` 不带 evidence 会被直接拒绝（exit 2）。写进正文的主张若仍是 `proposed`，`check` 报 blocking。
+**3. 断言必须带证据。** `claim set --status supported` 不带 evidence 会被直接拒绝（exit 2）；`retired` 也一样，撤回的主张仍要留下撤回了什么。写进正文的主张若仍是 `proposed`，`check` 报 blocking。
 
 **4. 回退要有理由。** `back --reason` 必填，已知的回退边（例如「分析阶段发现混淆变量 → 回设计」）会被自动识别并标注。项目的 `history` 就是防篡改的过程记录。
 
+跳过阶段同样要理由：`advance` 拒绝跨过任何阶段，`--force` 会把它记成未经核验的转移，并写明跳过了哪些阶段。
+
 ### 自主性是有预算的，不是放任
 
-`references/autonomy.md` 定义三档：**Assist**（默认，做用户要的那一步）、**Drive**（在一个阶段内连续推进，每步记账）、**Sweep**（带 kill criteria 和预算跑完一个分支）。
+`skills/research-pipeline/references/autonomy.md` 定义三档：**Assist**（默认，做用户要的那一步）、**Drive**（在一个阶段内连续推进，每步记账）、**Sweep**（带 kill criteria 和预算跑完一个分支）。
 
 停止规则写死五条，最关键的一条：
 
 > **连续两轮迭代没有产生新的账本记录就停。** 没有记录的工作不是推进，是漂移。
+
+同时最多三个探索分支处于 open，第四个被拒绝——分支没有上限，预算就不是预算。
 
 ## 技能
 
@@ -109,27 +115,29 @@ research_state.py prereg add my-paper \
 
 ## 流水线命令
 
-全部通过 `python skills/research-pipeline/scripts/research_state.py`，纯标准库。
+全部通过 `python -X utf8 skills/research-pipeline/scripts/research_state.py`，纯标准库。
 
 ```bash
 init        创建一个项目账本
 next        现在该做什么（含可复制的命令）
 gate        当前阶段的门，逐条列出缺什么
-advance     推进到下一阶段，门不过就拒绝
+advance     推进到下一阶段，门不过或跳阶段就拒绝
 back        回退，必须给理由
 check       账本不变量检查（断言无证据、分支无 kill criteria…）
 show        人读的进度摘要 + 最近转移
 
 claim add / set / list      主张与证据
 prereg add / compare        预注册预测与比对
+branch add / set            探索分支（最多三个 open）
 run --phase pilot|full      实验记录（命令 + seed，保证可复现）
-decision / branch           记录取舍与探索分支
+decision / artifact         记录取舍与产出文件
 review / venue / checklist  评审轮次与投稿检查
 ```
 
 `STATE.md` 每次写入自动重新生成，是**唯一**的续接入口——上下文被压缩后读它，而不是回忆。
 
 完整参考：[`skills/research-pipeline/references/state.md`](skills/research-pipeline/references/state.md)
+完整弧线示例：[`docs/WALKTHROUGH.md`](docs/WALKTHROUGH.md)
 
 ## 安装
 
@@ -166,10 +174,10 @@ cp -r skills/research-* skills/venue-compliance skills/paper-figures ~/.agents/s
 | 组件 | 需求 |
 | --- | --- |
 | 账本、安装器、测试 | **Python 3.9+，仅标准库** |
-| `research-search` | `requests`（仅 `extract_metadata.py`；其余脚本零依赖） |
+| `research-search` | `requests`（仅 `extract_metadata.py`，且每次调用都需要——它在模块级导入） |
 | `research-literature` | `requests`（仅 `doi_to_bibtex.py`、`validate_citations.py`） |
 | `venue-compliance` | LaTeX 工具链（`xelatex`/`latexmk`）、`pdfinfo`/`pdftotext`，仅在真正编译 PDF 时需要 |
-| `paper-figures` | `matplotlib`，按需 |
+| `paper-figures` | `matplotlib` + `pandas`（仅 `plot_figure.py`） |
 
 ## 开发
 
@@ -179,7 +187,9 @@ python scripts/test_all.py -v
 python scripts/test_all.py pipeline  # 只跑路径匹配的
 ```
 
-当前 **32 个测试**覆盖状态机与完整研究弧线，含一个刻意设计的**失败场景**：预注册预测未达标 → 初稿仍按 supported 写 → 审稿人抓到 blocking → 回退重判为 `contradicted` → 以否定结果定稿。这条路径是真实科研里最容易被粉饰的地方，现在它被代码挡住。
+测试覆盖状态机、文献工具、prose 检查器，以及 `docs/WALKTHROUGH.md` 里那条完整研究弧线——包括一个刻意设计的**失败场景**：预注册预测未达标 → 初稿仍按 supported 写 → 审稿人抓到 blocking → 回退重判为 `contradicted` → 以否定结果定稿。这条路径是真实科研里最容易被粉饰的地方，现在它被代码挡住。
+
+`docs/WALKTHROUGH.md` 里的每条命令都由测试逐条重放并校验退出码，文档与工具不会各自漂移。
 
 ```
 skills/<name>/SKILL.md        技能定义（frontmatter + 指令）

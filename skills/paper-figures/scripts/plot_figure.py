@@ -25,7 +25,7 @@ python plot_figure.py scatter data.csv --x latency_ms --y accuracy \
 
 Run `python plot_figure.py <subcommand> --help` for every option.
 
-Environment: this script needs matplotlib, pandas and numpy in ONE interpreter.
+Environment: this script needs matplotlib and pandas in ONE interpreter.
 That is not always the interpreter the agent defaults to (a runtime-bundled
 Python often lacks matplotlib), so pick by capability rather than by habit:
 check `python -c "import matplotlib"` for the candidate interpreter before use.
@@ -43,17 +43,16 @@ try:
     import matplotlib
 
     matplotlib.use("Agg")
+    import matplotlib.pyplot as plt  # noqa: E402
+    import pandas as pd  # noqa: E402
 except ModuleNotFoundError as exc:  # pragma: no cover - environment guard
     sys.exit(
-        "error: this script needs matplotlib, pandas and numpy in the same "
-        f"interpreter (missing: {exc}). Run it with a scientific Python that has "
-        "matplotlib installed; probe candidates first with "
-        "`python -c \"import matplotlib\">`. If none is available, report that "
-        "plotting is unavailable rather than substituting a lower-quality path."
+        f"error: this script needs matplotlib and pandas in the same "
+        f"interpreter (missing: {exc.name}). Run it with a Python that has both; "
+        f"probe candidates first with "
+        f"`python -c \"import matplotlib, pandas\"`. If none has them, report that "
+        f"plotting is unavailable rather than substituting a lower-quality path."
     )
-
-import matplotlib.pyplot as plt  # noqa: E402
-import pandas as pd  # noqa: E402
 
 # Okabe-Ito: distinguishable under the common forms of color vision deficiency.
 PALETTE = [

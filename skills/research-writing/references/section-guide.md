@@ -9,9 +9,10 @@ Per-section responsibilities, moves, and checks. These are functional roles, not
 - Related work
 - Method / theory / resource
 - Experiments
-- Related figures and tables (pointer)
+- Figures and tables
 - Discussion and limitations
 - Conclusion
+- Cover letter, slides, poster text
 - Length heuristics
 
 ## Abstract
@@ -116,7 +117,7 @@ Do not turn an empirical observation into a general principle, and do not end wi
 
 ## Cover Letter, Slides, Poster Text
 
-For slides, carry the paper's argument into 5–8 beats: question, gap, idea, mechanism, evidence, boundary. One idea per slide, the takeaway as the title. This skill writes the words and the beat structure; visual layout belongs to `paper-figures`, and building the deck itself belongs to `python-pptx` or whatever presentation tool the environment provides.
+For slides, carry the paper's argument into 5–8 beats: question, gap, idea, mechanism, evidence, boundary. One idea per slide, the takeaway as the title. This skill writes the words and the beat structure; visual layout belongs to `paper-figures`, and assembling the deck is a separate layout task outside this family.
 
 ## Length Heuristics
 

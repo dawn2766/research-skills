@@ -10,7 +10,7 @@ metadata:
 
 Load `research-core` first. A figure is evidence, not decoration. Its first job is to be correct; its second is to be readable.
 
-This skill owns every visual deliverable in a research artifact: quantitative plots, tables, and structural diagrams. Pick the section by what the figure has to prove, not by the tool you like.
+This skill owns every visual deliverable in a research artifact: quantitative plots, tables, and structural diagrams, plus the figure asset that goes into a deck or poster. Pick the section by what the figure has to prove, not by the tool you like.
 
 | The figure must show | Section |
 | --- | --- |
@@ -58,7 +58,7 @@ These are not negotiable.
 - Legible at final print size: check font size after scaling to column width, not on screen at 100%.
 - Colorblind-safe palette; do not encode a dimension by red/green alone. Distinguish series by shape or line style as well as color when there are more than three.
 - Consistent visual language across all figures in one paper: same metric name, same palette, same marker per method.
-- Do not use 3D effects, gradients, shadows, or heavy gridlines. Tufte's rules exist because they work.
+- Do not use 3D effects, gradients, shadows, or heavy gridlines; they add ink without adding information.
 - Prefer vector output (PDF/SVG) for plots and diagrams. Raster only for photographs.
 
 ## 4. Tables
@@ -103,50 +103,32 @@ Pick the tool from the output, not from habit:
 | Data-driven chart from a table or CSV | `scripts/plot_figure.py` (this skill) |
 | Diagram inside a LaTeX paper | TikZ, or hand-written SVG converted to PDF |
 | Editable vector for later revision | SVG or PDF |
-| Slide or poster figure | A deck via `python-pptx`; a poster via the environment's poster tooling (§ Boundaries) |
-| Quick check of a rendered figure | Read the image back, then apply §7 |
+| Figure at final size for a slide or poster | Regenerate at the target width; see below |
 
 For any plotting code, write it to a file in the working directory so the figure can be regenerated, and record the data source. A figure you cannot regenerate is a liability at revision time.
 
-**Getting a figure into a slide deck** (`python-pptx`; adapt if the environment uses another tool). Render the figure vector-first, then place it at full slide width so the text stays legible:
-
-```python
-from pptx import Presentation
-from pptx.util import Inches
-
-prs = Presentation()
-prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)   # 16:9
-slide = prs.slides.add_slide(prs.slide_layouts[6])                 # blank
-slide.shapes.add_picture("fig/result.pdf", Inches(0.5), Inches(1.3),
-                         width=Inches(12.3))
-prs.save("deck.pptx")
-```
-
-A few rules that decide whether the figure survives the deck:
-
-- **Place at the final size, not scaled up.** A figure designed at 3.4 in placed at 12 in has 3× oversized type; design the matplotlib figure at the slide width instead (`--width 12`) so fonts match the deck body text.
-- **Prefer PDF/SVG for vector plots**, PNG only for raster content. PowerPoint rasterizes on export to PDF otherwise.
-- **One message per slide.** If the figure needs a paragraph to explain it, it is a paper figure, not a slide figure.
-- **Check the rendered slide**, not just the inserted size: text inside the picture can still be unreadable at projector distance.
-
-`scripts/plot_figure.py` produces publication-ready single and grouped figures with consistent styling, a colorblind-safe palette, correct error bars, and PDF/SVG/PNG output from a CSV. Read its `--help` for the exact interface; run it rather than copying matplotlib boilerplate, so every figure in a paper shares one style:
-
-The `scripts/` path below is relative to this skill's base directory — the directory the `skill` tool reported when it loaded. `cd` there first or prefix the script path with it; the CSV and `--out` paths are yours and resolve from wherever you run.
+**A figure placed at a size it was not designed for does not survive.** A plot authored at 3.4 in and placed at 12 in carries 3× oversized type; design the matplotlib figure at the final width instead, so its fonts match the surrounding body text:
 
 ```bash
 python scripts/plot_figure.py bar data.csv --x method --y accuracy --yerr std \
-    --ylabel "Accuracy (%)" --out fig/acc.pdf --also png
+    --ylabel "Accuracy (%)" --width 12 --out fig/acc.pdf --also png
 ```
 
-**Pick the interpreter by capability, not by habit.** Plotting and Office libraries sit in different interpreters more often than you would expect — a bundled runtime may carry `openpyxl`/`python-pptx` while the plotting stack lives elsewhere. On Windows the bare name `python` often resolves to a Microsoft Store stub that cannot import anything, so verify which interpreter actually ran before trusting a failure. Probe before writing a long script:
+Prefer PDF/SVG for vector plots and PNG only for raster content; an intermediate tool that rasterizes on export will otherwise destroy the type. Then check the rendered result at final size, not the inserted dimensions — text inside a picture can still be unreadable.
+
+`scripts/plot_figure.py` produces publication-ready single and grouped figures with consistent styling, a colorblind-safe palette, correct error bars, and PDF/SVG/PNG output from a CSV. Read its `--help` for the exact interface; run it rather than copying matplotlib boilerplate, so every figure in a paper shares one style.
+
+The `scripts/` path is relative to this skill's base directory — the directory the `skill` tool reported when it loaded. `cd` there first or prefix the script path with it; the CSV and `--out` paths are yours and resolve from wherever you run.
+
+**Pick the interpreter by capability, not by habit.** The plotting stack is often absent from the interpreter an agent defaults to. On Windows the bare name `python` may resolve to a Microsoft Store stub that cannot import anything, so establish which interpreter actually ran before trusting a failure. Probe before writing a long script:
 
 ```bash
-python   -c "import sys, matplotlib, pandas, numpy; print(sys.executable, 'can plot')"
-python3  -c "import sys, matplotlib, pandas, numpy; print(sys.executable, 'can plot')"
-py -3    -c "import sys, matplotlib, pandas, numpy; print(sys.executable, 'can plot')"
+python   -c "import sys, matplotlib, pandas; print(sys.executable, 'can plot')"
+python3  -c "import sys, matplotlib, pandas; print(sys.executable, 'can plot')"
+py -3    -c "import sys, matplotlib, pandas; print(sys.executable, 'can plot')"
 ```
 
-Run each candidate until one prints `can plot`, and use its **absolute path** for the rest of the task so every later call hits the same interpreter. If none of the names works but the user has a specific Python in mind, ask for its path rather than guessing. Use whichever interpreter reports success for the task: plotting needs matplotlib + pandas + numpy; Office files need `python-docx`/`python-pptx`/`openpyxl`. One interpreter rarely has both, and that is normal — do not "fix" it by installing into a managed runtime. If no interpreter can plot, say so and deliver the script for the user to run rather than substituting a lower-quality path.
+Run each candidate until one prints `can plot`, and use its **absolute path** for the rest of the task so every later call hits the same interpreter. If none works and the user has a specific Python in mind, ask for its path rather than guessing. Do not install into a managed runtime to paper over this. If no interpreter can plot, say so and deliver the script for the user to run rather than substituting a lower-quality path.
 
 When a script cannot express the figure, write your own but reuse the same palette and rcParams conventions, and keep the script.
 
@@ -165,6 +147,6 @@ When a script cannot express the figure, write your own but reuse the same palet
 
 - Deciding which comparison is worth plotting, and what a result can show → `research-experiments`.
 - Writing the caption's surrounding prose, or the text that cites the figure → `research-writing`.
-- Poster and multi-column conference layout → the environment's poster tooling. This skill stops at the figure asset; a poster class file and its page geometry are a layout concern it does not own.
-- Slide deck construction → `python-pptx` or the environment's presentation tooling. This skill stops at producing the figure asset.
-- Report or documentation diagrams authored as Markdown or Mermaid → the environment's diagram tooling. Quantitative plots stay here; this is about text-authored diagrams.
+- Poster and multi-column conference layout → outside this family. This skill stops at the figure asset; a poster class file and its page geometry are a layout concern.
+- Slide deck construction → outside this family. This skill stops at the figure asset.
+- Diagrams authored as text rather than drawn → outside this family if the environment provides that capability; quantitative plots stay here.

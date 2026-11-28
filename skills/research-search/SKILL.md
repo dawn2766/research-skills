@@ -41,7 +41,7 @@ Fan out only when a second index earns its place: identifier resolution, a cover
 
 ## 3. Retrieve
 
-All scripts live in `scripts/` and use the Python standard library only — no `pip install` is needed for the parsers. `extract_metadata.py` needs `requests` when fetching identifiers.
+`arxiv_atom.py`, `openalex_abstract.py`, and `paginate.py` are standard-library only and run under any Python 3.9+. `extract_metadata.py` imports `requests` at module level, so **every** invocation of it needs the package, including `--help`.
 
 **Run every command below from this skill's base directory** — the directory the `skill` tool reported when it loaded. `scripts/` is relative to that directory, so the same command run from the user's workspace fails with `can't open file ...\workspace\scripts\arxiv_atom.py`. `cd` there first, or prefix the script path with it.
 
@@ -52,8 +52,6 @@ python  -c "import sys, requests; print(sys.executable, requests.__version__)"
 python3 -c "import sys, requests; print(sys.executable, requests.__version__)"
 py -3   -c "import sys, requests; print(sys.executable, requests.__version__)"
 ```
-
-`arxiv_atom.py`, `openalex_abstract.py`, and `paginate.py` have no third-party dependency at all, so they work under any Python 3.9+; only `extract_metadata.py` needs `requests`.
 
 ```bash
 # Topic search — relevance first
@@ -91,7 +89,7 @@ Use the bundled parsers instead of hand-rolled extraction:
 
 - Default relevance ranking returns on-topic papers. Adding `sort=cited_by_count:desc` to a broad `search=` degrades it to loose full-text matching — top hits become famous papers that merely mention the terms.
 - `filter=title.search:<terms>` is far tighter than `search=`. Use it for papers *about* the topic.
-- **arXiv joins space-separated terms with OR, silently.** `all:retrieval augmented generation` runs as `all:retrieval OR all:augmented OR all:generation` — measured at 1,043,517 hits against 6,375 for the same terms ANDed. The returned papers are still on-topic, so the broadening does not announce itself. Write `all:a+AND+all:b`, or `all:%22exact+phrase%22` for a phrase. `arxiv_atom.py` adds a `query_warning` when it sees a pure-OR expansion in the echoed query.
+- **arXiv joins space-separated terms with OR, silently.** `all:retrieval augmented generation` runs as `all:retrieval OR all:augmented OR all:generation`, which is orders of magnitude broader than the AND you meant. The returned papers are still on-topic, so the broadening does not announce itself. Write `all:a+AND+all:b`, or `all:%22exact+phrase%22` for a phrase. `arxiv_atom.py` adds a `query_warning` when it sees a pure-OR expansion in the echoed query.
 - `10.48550/arXiv.{id}` resolves at doi.org but is absent from Crossref and not universal in OpenAlex. Cross-reference by arXiv ID instead.
 - APIs signal failure inside HTTP 200 bodies. Inspect the payload, not just the status code.
 - A count mismatch between the reported total and the records you received is a finding, not a rounding error. Say the walk was short rather than presenting a partial list as complete.
@@ -125,7 +123,7 @@ Close with what is **missing** — the gap that survived the search, stated as t
 
 For 竞品监控 / recurring tracking:
 
-- Anchor a time window and state it explicitly: `2026-08-01 to 2026-11-11`.
+- Anchor a time window and state it explicitly, e.g. `2026-08-01 to 2026-11-11`.
 - Report only what is **new since the stated baseline**. On a repeat scan, list additions and changes against the previous scan's date.
 - Per item: what it does, and how it bears on the user's work — overlap, supersession, or enabling.
 - Flag genuine overlap risk honestly. Do not soften a competing paper to reassure.
@@ -140,7 +138,9 @@ None are required; every source degrades to slower unauthenticated limits. These
 | `OPENALEX_EMAIL` | OpenAlex polite pool; also the default contact email |
 | `UNPAYWALL_EMAIL` | Unpaywall contact email; falls back to `OPENALEX_EMAIL` |
 | `CROSSREF_MAILTO` | Crossref polite pool |
-| `S2_API_KEY`, `CORE_API_KEY` | Optional: raises rate limits, unlocks full text |
+| `S2_API_KEY` | Higher Semantic Scholar limits for calls you make yourself |
+
+`paginate.py` reads the first four. `S2_API_KEY` matters only for the citation-graph calls you issue directly (§2); no bundled script uses it.
 
 Never echo a key, and never let one reach your output. `paginate.py` redacts `api_key`, `mailto`, and `email` from the provenance it emits; redact hand-built URLs the same way.
 
@@ -170,7 +170,7 @@ Two things Unpaywall cannot answer:
 This skill finds and verifies sources. It does not do three adjacent things:
 
 - **Managing a `.bib` file** — generating, formatting, deduplicating, or validating BibTeX entries — is `research-literature`. `extract_metadata.py` can emit BibTeX for a paper you just found (`--format bibtex`), which covers the common "found it, now cite it" moment; anything beyond that belongs there.
-- **Auditing whether a manuscript's existing citations support its claims** — read-only diagnosis — is a separate step from finding sources.
-- **Writing the related-work prose** — turning your findings into a paragraph — is not a search task.
+- **Auditing whether a manuscript's existing citations support its claims** — read-only diagnosis — is `research-core`'s evidence audit, and a separate step from finding sources.
+- **Writing the related-work prose** — turning your findings into a paragraph — is `research-writing`, not a search task.
 
 If only this skill is installed, do those steps directly and say which part of the job you covered.

@@ -28,10 +28,10 @@ State the tier only when you know it. `CCF-A`, `CCF-B`, `CCF-C` refer to the Chi
 
 **CCF-A, commonly listed:** AAAI, NeurIPS, ICML, ICLR, IJCAI, CVPR, ICCV, ACL, SIGMOD, VLDB, ICDE, SIGKDD, SIGIR, SOSP, OSDI, ASPLOS, ISCA, MICRO, HPCA, FAST, EuroSys, SC, SIGCOMM, MobiCom, INFOCOM, NSDI, CCS, S&P, USENIX Security, NDSS, CRYPTO, EUROCRYPT, ICSE, FSE, ASE, ISSTA, PLDI, POPL, OOPSLA, CAV, FM, CHI, CSCW, UbiComp, UIST, SIGGRAPH, IEEE VIS, ACM MM, VR, STOC, FOCS.
 
-**Other tiers, commonly listed:** ECCV and ACL/EMNLP/NAACL siblings follow their own classification; ECCV is often CCF-B. ICASSP, ICME, ICPR, CIKM, DASFAA, ECML-PKDD, ICDM, ICPP, IPDPS, ICDCS, WSDM, SenSys, MobiSys, CoNEXT, RAID, CHES, PKC, TCC, ICRA, IROS, MICCAI, ATC-adjacent venues, HotNets, HotStorage, VEE, SoCC, MSST, RTAS, and conference-specific workshops are generally **not** CCF-A. Confirm each individually before advising.
+**Not CCF-A, commonly listed:** ECCV and ACL/EMNLP/NAACL siblings follow their own classification; ECCV is often CCF-B. ICASSP, ICME, ICPR, CIKM, DASFAA, ECML-PKDD, ICDM, ICPP, IPDPS, ICDCS, WSDM, SenSys, MobiSys, CoNEXT, RAID, CHES, PKC, TCC, ICRA, IROS, MICCAI, ATC-adjacent venues, HotNets, HotStorage, VEE, SoCC, MSST, RTAS, and conference-specific workshops are generally **not** CCF-A. Confirm each individually before advising.
 
-When a user names a venue, check the current official call for: template and class file, page limit and what counts toward it, anonymity mode, required statements (AI use, ethics, reproducibility, artifact), supplementary material policy, and review form. Deadlines and page budgets change every year; do not carry a remembered value into a new submission cycle.
+Rule capture and precedence: `venue-compliance` §2. Deadlines and page budgets change every year; do not carry a remembered value into a new submission cycle.
 
 ## Venue Templates
 
-LaTeX template kits for these venues ship with the `venue-compliance` skill under `assets/templates/`. Resolve the exact class, `.sty`, and `.bst` from that directory rather than naming a version from memory. When the bundled bundle and the official call disagree, the official call wins.
+LaTeX template kits for these venues ship with `venue-compliance` under `assets/templates/`. Resolve the exact class, `.sty`, and `.bst` from that directory rather than naming a version from memory.
