@@ -48,6 +48,10 @@ def documented_commands():
 
 class TestWalkthroughDoc(unittest.TestCase):
     def setUp(self):
+        if not DOC.exists():
+            raise unittest.SkipTest(
+                f"{DOC} is not installed with the skill; the doc replay test "
+                f"only runs from a repository checkout")
         self._tmp = tempfile.TemporaryDirectory()
         self.cwd = Path(self._tmp.name)
 
