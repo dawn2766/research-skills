@@ -23,6 +23,7 @@ from _common import (  # noqa: E402
     protect_title,
     render_entry,
 )
+from _io_common import write_utf8  # noqa: E402
 
 class MetadataExtractor:
     """Extract metadata from various sources and generate BibTeX."""
@@ -732,7 +733,7 @@ def main():
             f.write(output)
         print(f"\nSuccessfully wrote {len(records)} entries to {args.output}", file=sys.stderr)
     else:
-        print(output)
+        write_utf8(output + "\n")
     
     print(f'\nExtracted {len(bibtex_entries)}/{len(identifiers)} entries', file=sys.stderr)
     if len(records) < len(identifiers):

@@ -1,4 +1,20 @@
 ========================================
+NOTE - SCOPE OF THIS LOG
+========================================
+This log covers an earlier, smaller fetch pass only. It is NOT a current
+inventory of this directory: it records 19 folders and 117 files, while the
+tree it sits in holds 139 venue directories and roughly 860 files (plus
+_shared/).
+The log predates the _shared/ payload store, the deduplication pass and
+_shared/MANIFEST.json, and the 120+ venue directories added afterwards are
+not mentioned here. Several entries logged as failed ("x" lines) have since
+been populated from other sources, so a failure line below does not mean the
+venue is missing.
+The directory tree itself is authoritative. Use _shared/MANIFEST.json for
+which files exist and where their bytes live, not this log. The original log
+content is preserved verbatim below.
+
+========================================
 CCF Conference LaTeX Template Downloader
 ========================================
 Started at: Wed May 20 20:42:35 BST 2026

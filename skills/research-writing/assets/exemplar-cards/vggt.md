@@ -4,7 +4,7 @@ Venue/year: CVPR 2025.
 Venue family: CVPR.
 Custom status: user-recognized exemplar available for a matching writing question. Selecting its relevant original passage does not activate the whole custom format; that format still follows the user's request or established preference.
 Source: CVF `https://openaccess.thecvf.com/content/CVPR2025/html/Wang_VGGT_Visual_Geometry_Grounded_Transformer_CVPR_2025_paper.html`.
-Inspected source: publisher version (PDF not bundled).md`.
+Inspected writing: publisher version at CVF (PDF not bundled; retrieve from the official venue page above if needed), Abstract, Introduction, Method, and Results sections.
 Award context remains in `cvpr-2025-vggt-best-paper.md`.
 Use when: explaining feed-forward geometry, related prediction outputs, or the relationship between direct prediction and iterative refinement.
 

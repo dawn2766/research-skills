@@ -1,6 +1,6 @@
 ---
 name: research-core
-description: "Shared evidence and scope contract for the research-* skill family. Load before any of them. Fixes how claims are grounded, staged, and handed off; owns the CCF venue map and artifact conventions. Also use for 证据核验, 引用审计, 数字一致性, 说谎检查, and 去防御性 prose hygiene. Specialist skills own their deliverables."
+description: "Shared evidence and scope contract for the research-* skill family. Load before any of them. Fixes how claims are grounded, staged, and handed off; owns the CCF venue map and artifact conventions. Use for claim and citation audits, number consistency, overstated or defensive prose. Specialist skills own their deliverables."
 metadata:
   family: research
   shared_contract: true

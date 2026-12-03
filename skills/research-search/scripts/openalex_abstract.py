@@ -24,7 +24,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from _io_common import InputError, collapse_ws, emit, fail, load_json  # noqa: E402
+from _io_common import InputError, collapse_ws, emit, fail, load_json, write_utf8  # noqa: E402
 
 
 def reconstruct(inverted_index: dict[str, list[int]]) -> tuple[str, list[str]]:
@@ -148,10 +148,7 @@ def main(argv: list[str] | None = None) -> int:
         if not blocks:
             fail("no abstracts could be reconstructed from this payload")
         text = "\n\n".join(blocks) + "\n"
-        if args.output:
-            Path(args.output).write_text(text, encoding="utf-8")
-        else:
-            sys.stdout.write(text)
+        write_utf8(text, args.output)
         return 0
 
     emit(

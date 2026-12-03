@@ -14,6 +14,7 @@ import argparse
 import re
 import sys
 from collections import OrderedDict
+from pathlib import Path
 from typing import Dict, List, Optional
 
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
@@ -22,6 +23,7 @@ from _common import (  # noqa: E402
     FIELD_ORDER,
     citation_key,
     format_pages,
+    parse_bibtex_document_file,
     parse_bibtex_file,
     render_entry,
 )
@@ -219,7 +221,19 @@ class BibTeXFormatter:
             The formatted BibTeX text, or None when nothing was parsed.
         """
         print(f'Parsing {filepath}...', file=sys.stderr)
-        entries = self.parse_bibtex_file(filepath)
+        # The document parser also returns @string/@preamble/@comment blocks and
+        # anything it could not represent, so the rewrite never silently drops
+        # them: they are re-emitted, or the write is refused below.
+        entries, preserved, dropped = parse_bibtex_document_file(filepath)
+
+        if dropped and output is not None:
+            print('Error: refusing to write: input contains text this formatter '
+                  'cannot represent and would delete:', file=sys.stderr)
+            for snippet in dropped:
+                print(f'  {snippet}', file=sys.stderr)
+            print('Fix or remove those blocks, or run without --in-place/--output '
+                  'to write the representable subset to stdout.', file=sys.stderr)
+            return None
 
         if not entries:
             print('No entries found', file=sys.stderr)
@@ -254,7 +268,8 @@ class BibTeXFormatter:
         # Format entries
         print('Formatting entries...', file=sys.stderr)
         formatted_entries = [self.format_entry(e) for e in entries]
-        output_content = '\n\n'.join(formatted_entries) + '\n'
+        parts = preserved + formatted_entries
+        output_content = '\n\n'.join(parts) + '\n'
 
         if output is None:
             return output_content
@@ -328,6 +343,10 @@ def main():
 
     if args.output and args.in_place:
         parser.error('--output and --in-place are mutually exclusive')
+
+    if not Path(args.file).is_file():
+        print(f'Error: Input file not found: {args.file}', file=sys.stderr)
+        sys.exit(1)
 
     destination = args.file if args.in_place else args.output
 

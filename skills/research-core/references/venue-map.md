@@ -26,7 +26,9 @@ State the tier only when you know it. `CCF-A`, `CCF-B`, `CCF-C` refer to the Chi
 
 ## Tier Reference (verify per edition)
 
-**CCF-A, commonly listed:** AAAI, NeurIPS, ICML, ICLR, IJCAI, CVPR, ICCV, ACL, SIGMOD, VLDB, ICDE, SIGKDD, SIGIR, SOSP, OSDI, ASPLOS, ISCA, MICRO, HPCA, FAST, EuroSys, SC, SIGCOMM, MobiCom, INFOCOM, NSDI, CCS, S&P, USENIX Security, NDSS, CRYPTO, EUROCRYPT, ICSE, FSE, ASE, ISSTA, PLDI, POPL, OOPSLA, CAV, FM, CHI, CSCW, UbiComp, UIST, SIGGRAPH, IEEE VIS, ACM MM, VR, STOC, FOCS.
+**CCF-A, commonly listed:** AAAI, NeurIPS, ICML, ICLR, CVPR, ICCV, ACL, SIGMOD, VLDB, ICDE, SIGKDD, SIGIR, SOSP, OSDI, ASPLOS, ISCA, MICRO, HPCA, FAST, EuroSys, SC, SIGCOMM, MobiCom, INFOCOM, NSDI, CCS, S&P, USENIX Security, NDSS, CRYPTO, EUROCRYPT, ICSE, FSE, ASE, ISSTA, PLDI, POPL, OOPSLA, CAV, FM, CHI, CSCW, UbiComp, UIST, SIGGRAPH, IEEE VIS, ACM MM, VR, STOC, FOCS, WWW.
+
+**Tier moved between editions — state the edition.** `IJCAI` was CCF-A through the 2022 edition and is CCF-B in the seventh (2026) edition, which also promoted `ICLR` to CCF-A; `ECCV` is CCF-B in both. Older advice and older papers still say "IJCAI is CCF-A", so naming the edition is the only way to avoid contradicting a source the user trusts.
 
 **Not CCF-A, commonly listed:** ECCV and ACL/EMNLP/NAACL siblings follow their own classification; ECCV is often CCF-B. ICASSP, ICME, ICPR, CIKM, DASFAA, ECML-PKDD, ICDM, ICPP, IPDPS, ICDCS, WSDM, SenSys, MobiSys, CoNEXT, RAID, CHES, PKC, TCC, ICRA, IROS, MICCAI, ATC-adjacent venues, HotNets, HotStorage, VEE, SoCC, MSST, RTAS, and conference-specific workshops are generally **not** CCF-A. Confirm each individually before advising.
 

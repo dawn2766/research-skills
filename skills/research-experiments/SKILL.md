@@ -1,6 +1,6 @@
 ---
 name: research-experiments
-description: "Design, implement, run, and interpret experiments that support a research claim. Use for 设计实验, 消融, ablation, benchmark planning, baseline选择, metric定义, 实验结果分析, 科研编码, 论文复现, reproducing a baseline, 模型实现, 训练调试, 显存/吞吐优化, and research dependency conflicts. Decides what to compare under what protocol, then builds and debugs the code without breaking comparability. Writing the manuscript belongs to research-writing."
+description: "Design, implement, run, and interpret experiments supporting a research claim: ablation, benchmark planning, baseline and metric choice, results analysis, research code, reproducing a baseline, training and throughput debugging, dependency conflicts. Decides what to compare under what protocol, then builds and debugs the code without breaking comparability. Writing the manuscript belongs to research-writing."
 metadata:
   family: research
   requires: research-core
@@ -92,9 +92,9 @@ Interpret mode returns: per-comparison interpretation, the supported claim stren
 **Record it before running anything.** A design that exists only in the reply is re-derived differently next session, and worse, it can be adjusted after the number arrives. In a project with a `research-pipeline` ledger, write the design down first:
 
 ```bash
-research_state.py protocol   <project> --data ... --split ... --metric ... --runs 3
-research_state.py baseline   <project> --name ... --locator ...
-research_state.py prereg add <project> --prediction "<the observation you expect>" \
+python -X utf8 scripts/research_state.py protocol   <project> --data ... --split ... --metric ... --runs 3
+python -X utf8 scripts/research_state.py baseline   <project> --name ... --locator ...
+python -X utf8 scripts/research_state.py prereg add <project> --prediction "<the observation you expect>" \
   --decision-rule "<what outcome counts as support, fixed now>"
 ```
 

@@ -5,9 +5,9 @@ Three concerns are factored out here because all four CLIs need them and getting
 any of them subtly wrong is how a literature retrieval turns into a plausible
 lie:
 
-`read_input` / `emit`
-    Bounded stdin-or-path reading and JSON writing, so a 400 MB full-text pull
-    cannot exhaust memory unnoticed.
+`read_input` / `write_utf8` / `emit`
+    Bounded stdin-or-path reading and UTF-8 writing, so a 400 MB full-text pull
+    cannot exhaust memory unnoticed and a GBK console cannot lose the output.
 
 `collapse_ws` / `strip_control`
     API payloads are third-party text. Titles and abstracts arrive hard-wrapped,
@@ -92,26 +92,34 @@ def load_json(source: str, *, max_bytes: int = MAX_INPUT_BYTES) -> Any:
         raise InputError(f"{where} is not valid JSON: {error}") from error
 
 
-def emit(payload: Any, destination: str | None = None) -> None:
-    """Write `payload` as UTF-8 JSON to a path, or to stdout when None.
+def write_utf8(text: str, destination: str | None = None) -> None:
+    """Write `text` as UTF-8 to a path, or to stdout when None.
 
     stdout is not always UTF-8: a Chinese-locale Windows console defaults to GBK,
     and writing any character outside GBK (a German sharp-s, Greek letters, most
-    non-CJK non-Latin scripts) raises UnicodeEncodeError and loses the whole walk.
+    non-CJK non-Latin scripts) raises UnicodeEncodeError and loses the whole run.
     Encode as UTF-8 and write bytes so the payload always survives.
     """
-    text = json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=False)
     if destination is None:
-        data = (text + "\n").encode("utf-8")
+        data = text.encode("utf-8")
         stream = getattr(sys.stdout, "buffer", None)
         if stream is None:  # stdout replaced by a text-only object (e.g. tests)
-            sys.stdout.write(text + "\n")
+            sys.stdout.write(text)
         else:
             sys.stdout.flush()
             stream.write(data)
             stream.flush()
     else:
-        Path(destination).write_text(text + "\n", encoding="utf-8")
+        Path(destination).write_text(text, encoding="utf-8")
+
+
+def emit(payload: Any, destination: str | None = None) -> None:
+    """Write `payload` as UTF-8 JSON to a path, or to stdout when None.
+
+    Goes through `write_utf8` so a GBK console cannot lose the walk.
+    """
+    text = json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=False)
+    write_utf8(text + "\n", destination)
 
 
 def strip_control(text: str) -> str:

@@ -14,7 +14,7 @@ units, bars from zero, distinct marker+linestyle per series.
 
 Examples
 --------
-python plot_figure.py bar data.csv --x method --y accuracy --err std \
+python plot_figure.py bar data.csv --x method --y accuracy --yerr std \
     --ylabel "Accuracy (%)" --out fig/acc.pdf
 
 python plot_figure.py line data.csv --x epochs --y loss --series run \
@@ -297,7 +297,8 @@ def main() -> None:
         sp.add_argument("--rotate", type=float, default=0, help="x tick label rotation")
         sp.add_argument("--legend-title", default=None)
         sp.add_argument("--legend-cols", type=int, default=1)
-        sp.add_argument("--tight", action="store_true", default=True)
+        sp.add_argument("--tight", action=argparse.BooleanOptionalAction, default=True,
+                        help="tighten the layout with fig.tight_layout() (default: on)")
 
     b = sub.add_parser("bar", help="grouped bars, zero baseline, optional error bars")
     common(b)

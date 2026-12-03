@@ -13,7 +13,8 @@ SIAM (Society for Industrial and Applied Mathematics) conference proceedings use
 This template is used for:
 - **SODA** - ACM-SIAM Symposium on Discrete Algorithms
 - **SDM** - SIAM International Conference on Data Mining
-- **CCC** - IEEE Symposium on Computational Complexity
+
+Neither SODA nor SDM has its own directory in this tree; use this `SIAM/` folder for both. CCC is not a SIAM venue and does not use this class (the `CCC/` directory ships IEEEtran for the IEEE Conference on Computational Complexity).
 
 ## Source
 

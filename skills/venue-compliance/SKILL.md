@@ -1,6 +1,6 @@
 ---
 name: venue-compliance
-description: "Check and prepare a submission package against one venue's exact rules. Use for 投稿检查, 会议格式, 模板套用, page limit, 页数超了, anonymity, 双盲, AI-use statement, ethics and reproducibility statements, PDF build, and camera-ready. Verifies the current official call for the specific venue, year, and track. Rewriting the manuscript belongs to research-writing."
+description: "Check and prepare a submission package against one venue's exact rules: formatting, template use, page limit, anonymity and blinding, AI-use, ethics and reproducibility statements, PDF build, camera-ready. Verifies the current official call for the specific venue, year, and track. Rewriting the manuscript belongs to research-writing."
 metadata:
   family: research
   requires: research-core
@@ -38,26 +38,22 @@ If the official page contradicts a bundled template, **the official page wins**.
 
 ## 3. Templates
 
-LaTeX template kits ship under `assets/templates/<VENUE>/`, one directory per venue. `assets/templates/download_log.txt` records what was fetched and when.
+LaTeX template kits ship under `assets/templates/<VENUE>/`, one directory per venue. `assets/templates/download_log.txt` records one earlier fetch pass and is not a current inventory — the directory tree itself is authoritative.
 
 **They are a snapshot, not an authority.** A bundled kit is a starting point; the official author kit for *this* submission cycle is the requirement. Where they differ, the official kit wins.
 
-**Some files are pointers, not content.** Most venues ship the same publisher files (`acmart.cls`, `IEEEtran.cls`, `llncs.cls`, `ACM-Reference-Format.bst`, the sample PDFs). Those bytes are stored once under `assets/templates/_shared/`, and the redundant copies are three-line pointer files whose first line is `# Identical to _shared/<hash>.<ext>`. Every pointer is under 220 bytes and has exactly three lines, which is how you recognize one.
+**Some files are pointers, not content.** Most venues ship the same publisher files (`acmart.cls`, `IEEEtran.cls`, `llncs.cls`, `ACM-Reference-Format.bst`, the sample PDFs). Those bytes are stored once under `assets/templates/_shared/`, and the redundant copies are three-line pointer files that *begin* with `# Identical to _shared/<hash>.<ext>`. Test at offset 0, not "contains": a doc that quotes the marker is not a pointer. `assets/templates/resolve_pointers.py <Venue> <dest>` copies a venue and replaces every pointer through `_shared/MANIFEST.json`.
 
-All commands in this section use paths relative to **this skill's base directory** — the directory the `skill` tool reported when it loaded. `cd` there first, or prefix each path with that base directory; a relative path run from the workspace silently misses.
+All commands in this section use paths relative to **this skill's base directory** — `cd` there first, or prefix each path with it.
 
 Consequences you must handle:
 
 - **Never treat a pointer as the file.** Copying `assets/templates/ACM/acmart.cls` into a project gives you a text comment, not a LaTeX class, and the build fails with a confusing error.
-- **Resolve it first.** `assets/templates/_shared/MANIFEST.json` maps every pointer path to its target, so the portable route is a lookup rather than text parsing:
-
-```bash
-# ask the manifest: path -> _shared target
-python -c "import json;m=json.load(open('assets/templates/_shared/MANIFEST.json'));print(m['ACM/acmart.cls'])"
-```
-
-- **A venue that has a genuinely distinct version keeps a real file.** If a venue's `acmart.cls` differs from the common one, it is stored in full at that venue's path and that is the one to use — pointers exist only where the bytes are identical to another copy. So: use the file if it is real; resolve it if it starts with `# Identical to`.
-- **Full mapping:** `assets/templates/_shared/MANIFEST.json` lists every pointer path and its target; it is authoritative if you need to check one.
+- **Resolve it before use.** Run `assets/templates/resolve_pointers.py <Venue> <dest>`, which copies the venue and resolves every pointer through the manifest. To resolve one file by hand, look the path up in the manifest rather than parsing the stub:
+  ```bash
+  python -c "import json;m=json.load(open('assets/templates/_shared/MANIFEST.json'));print(m['ACM/acmart.cls'])"
+  ```
+- **A venue that has a genuinely distinct version keeps a real file.** If a venue's `acmart.cls` differs from the common one, it is stored in full at that venue's path and that is the one to use — pointers exist only where the bytes are identical to another copy.
 
 **Find files without listing the tree.** The directory is large; never enumerate it recursively into context. List one level, or one venue:
 
@@ -68,10 +64,9 @@ ls assets/templates/CVPR       # what this venue ships
 
 Resolve the actual file before using a name. A venue's directory mixes real files and pointers, so:
 
-1. List only that venue's directory.
-2. Read its `README.md` if present.
-3. Identify the real class, `.sty`, and `.bst` files — a first line of `# Identical to` means resolve it through the manifest first.
-4. Use those exact filenames in the preamble.
+1. List only that venue's directory, or run `resolve_pointers.py` to get a directory that is all real files.
+2. A few venues ship a `README.md` with upstream notes; most do not.
+3. Use the exact filenames present in the preamble.
 
 Do not name a style file from memory — a plausible-looking `\usepackage{iclr2027_conference}` when only a 2026 file exists fails the build. Verify the file exists, then use it.
 

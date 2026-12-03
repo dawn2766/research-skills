@@ -1,6 +1,6 @@
 ---
 name: research-writing
-description: "Draft, rewrite, polish, compress, or translate research manuscript prose. Use for 写作, 写论文, 润色论文, 改写, 完整初稿, 实验留空 results-pending drafts, abstract, introduction, method and experiments sections, 压缩论文, page fitting, and slides from a paper. Content before page fitting; never invents evidence. Assessing a manuscript belongs to research-review; answering reviewers belongs to research-rebuttal."
+description: "Draft, rewrite, polish, compress, or translate research manuscript prose: full first drafts including results-pending ones, abstract, introduction, method and experiments sections, page fitting, and slides from a paper. Content before page fitting; never invents evidence. Assessing a manuscript belongs to research-review; answering reviewers belongs to research-rebuttal."
 metadata:
   family: research
   requires: research-core
@@ -97,7 +97,7 @@ Read the result once as an argument, then run the mechanical check:
 python -X utf8 scripts/check_prose.py <file>        # or: ... - (stdin)
 ```
 
-`scripts/check_prose.py` is relative to this skill's base directory — the directory the `skill` tool reported when it loaded. `cd` there first or prefix the script path with it; from the user's workspace the same command fails with `can't open file`.
+`scripts/check_prose.py` is relative to this skill's base directory — `cd` there first or prefix the path; from the user's workspace it fails with `can't open file`.
 
 It reports candidate defensive and mechanical patterns. Treat hits as prompts to inspect, not as errors — justified technical language stays. A clean run does not prove the writing is good.
 

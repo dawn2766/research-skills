@@ -1,6 +1,6 @@
 ---
 name: paper-figures
-description: "Create and fix scientific figures, tables, charts, and method or architecture diagrams for research papers and slides. Use for 绘图, 画图, 架构图, 方法示意图, 流程图, 多面板图, 消融可视化, 表格美化, booktabs, matplotlib plots, error bars, color and layout for publication, SVG, TikZ, PDF and PPTX export. Every number and arrow must match the supplied data and the described method. Deciding what to measure belongs to research-experiments."
+description: "Create and fix scientific figures, tables, charts, and method or architecture diagrams for research papers and slides: multi-panel and ablation plots, booktabs tables, matplotlib plots with error bars, publication color and layout, SVG, TikZ, PDF and PPTX export. Every number and arrow must match the supplied data and the described method. Deciding what to measure belongs to research-experiments."
 metadata:
   family: research
   requires: research-core
@@ -118,17 +118,17 @@ Prefer PDF/SVG for vector plots and PNG only for raster content; an intermediate
 
 `scripts/plot_figure.py` produces publication-ready single and grouped figures with consistent styling, a colorblind-safe palette, correct error bars, and PDF/SVG/PNG output from a CSV. Read its `--help` for the exact interface; run it rather than copying matplotlib boilerplate, so every figure in a paper shares one style.
 
-The `scripts/` path is relative to this skill's base directory — the directory the `skill` tool reported when it loaded. `cd` there first or prefix the script path with it; the CSV and `--out` paths are yours and resolve from wherever you run.
+`scripts/` is relative to this skill's base directory — `cd` there first, or prefix the script path.
 
 **Pick the interpreter by capability, not by habit.** The plotting stack is often absent from the interpreter an agent defaults to. On Windows the bare name `python` may resolve to a Microsoft Store stub that cannot import anything, so establish which interpreter actually ran before trusting a failure. Probe before writing a long script:
 
 ```bash
-python   -c "import sys, matplotlib, pandas; print(sys.executable, 'can plot')"
-python3  -c "import sys, matplotlib, pandas; print(sys.executable, 'can plot')"
-py -3    -c "import sys, matplotlib, pandas; print(sys.executable, 'can plot')"
+python -c "import sys, matplotlib, pandas; print(sys.executable, 'can plot')"
 ```
 
-Run each candidate until one prints `can plot`, and use its **absolute path** for the rest of the task so every later call hits the same interpreter. If none works and the user has a specific Python in mind, ask for its path rather than guessing. Do not install into a managed runtime to paper over this. If no interpreter can plot, say so and deliver the script for the user to run rather than substituting a lower-quality path.
+Other interpreters (`python3`, `py -3`) are worth trying only where they exist; on Windows `python3` is usually the Store stub and `py` may be absent.
+
+Use the **absolute path** of whichever interpreter prints `can plot` for the rest of the task, so every later call hits the same interpreter. If none works and the user has a specific Python in mind, ask for its path rather than guessing. Do not install into a managed runtime to paper over this. If no interpreter can plot, say so and deliver the script for the user to run rather than substituting a lower-quality path.
 
 When a script cannot express the figure, write your own but reuse the same palette and rcParams conventions, and keep the script.
 

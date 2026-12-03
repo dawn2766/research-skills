@@ -51,12 +51,12 @@ python scripts/install.py            # 安装到 ~/.agents/skills
 先建账本，再逐阶段推进：
 
 ```bash
-python skills/research-pipeline/scripts/research_state.py init my-paper \
+python -X utf8 skills/research-pipeline/scripts/research_state.py init my-paper \
   --question "长视频在 >10s 段落上时序一致性为何崩塌" \
   --falsifier "匹配协议下 >10s 段与 <=5s 段无显著差异" \
   --scope "长视频生成 2024-2026"
 
-python skills/research-pipeline/scripts/research_state.py next my-paper
+python -X utf8 skills/research-pipeline/scripts/research_state.py next my-paper
 ```
 
 `next` 永远告诉你现在该干什么、缺哪条记录、该跑哪条命令。
@@ -70,7 +70,7 @@ python skills/research-pipeline/scripts/research_state.py next my-paper
 **2. 预注册是承重墙。** 在跑大规模实验**之前**，决策规则必须先落盘：
 
 ```bash
-research_state.py prereg add my-paper \
+python -X utf8 skills/research-pipeline/scripts/research_state.py prereg add my-paper \
   --prediction "换用可外推编码后 >10s 段提升 >=5%" \
   --decision-rule "supported 当且仅当配对 bootstrap 95% CI 排除 0"
 ```
@@ -112,6 +112,16 @@ research_state.py prereg add my-paper \
 | `paper-figures` | 出版级图、表、方法图 | write |
 
 单个技能可独立使用：只想查文献就只加载 `research-search`，不装流水线也能跑。**跨阶段或要 agent 自主推进时，才需要 `research-pipeline`。**
+
+### 会议模板
+
+`venue-compliance` 自带 139 套会议模板。多数会议共用同一批出版方文件（`acmart.cls`、`IEEEtran.cls`、`llncs.cls` 等），这些字节只在 `assets/templates/_shared/` 存一份，各会议目录里是首行为 `# Identical to _shared/<hash>.<ext>` 的三行指针文件。用之前必须解引用：
+
+```bash
+python skills/venue-compliance/assets/templates/resolve_pointers.py CVPR my_paper
+```
+
+它按 `_shared/MANIFEST.json`（权威来源）把 781 个指针全部还原成真实字节，覆盖任意扩展名与嵌套子目录，而不只是 glob 几种后缀。直接复制指针文件会得到一段注释而不是 LaTeX 类，编译时报一个看不懂的错。
 
 ## 流水线命令
 
@@ -195,12 +205,16 @@ python scripts/test_all.py pipeline  # 只跑路径匹配的
 skills/<name>/SKILL.md        技能定义（frontmatter + 指令）
 skills/<name>/references/     按需加载的详细文档
 skills/<name>/scripts/        可执行部分（标准库优先）
+skills/<name>/assets/         随技能分发的数据（会议模板、示例卡）
+skills/venue-compliance/
+  assets/templates/_shared/   去重后的共用字节 + MANIFEST.json
+  assets/templates/resolve_pointers.py  把指针还原成真实文件
 scripts/install.py            安装器
 scripts/test_all.py           测试入口
 manifest.json                 技能清单与阶段映射
 ```
 
-改动技能后请跑 `install.py --check` 与 `test_all.py`。
+改动技能后请跑 `install.py --check` 与 `test_all.py`。`test_all.py` 会自动发现各技能 `scripts/` 下的 `test_*.py`，所以新增回归测试不需要改它。
 
 ## License
 

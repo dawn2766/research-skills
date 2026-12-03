@@ -1,6 +1,6 @@
 ---
 name: research-pipeline
-description: "Drive a research project as a falsifiable loop rather than a document pipeline: question, cheapest killing test, pre-registered decision rule, claim ledger, adversarial review, submission. Use for 科研全流程, 从想法到论文, 自主迭代, 继续推进, 下一步做什么, 研究计划, 这条思路怎么做下去, 实验结果怎么解读, 要不要放弃这个方向, run my research autonomously, research loop, project state, what should I do next. Owns project state and stage gates; specialist skills own the work inside a stage."
+description: "Drive a research project as a falsifiable loop rather than a document pipeline: question, cheapest killing test, pre-registered decision rule, claim ledger, adversarial review, submission. Use for the whole arc from idea to paper, what to do next, project state, whether to abandon a direction, interpreting results, or running the loop autonomously. Owns project state and stage gates; specialist skills own the work inside a stage."
 metadata:
   family: research
   requires: research-core
@@ -28,14 +28,14 @@ Every project lives in one directory with one ledger:
 - **Resuming** — read `STATE.md`, then `python -X utf8 scripts/research_state.py next <project>`. Never reconstruct the stage from conversation memory; conversations are compacted, the ledger is not.
 - **Starting** — `init`, then one command per deliverable. When a gate blocks, the script prints the command template that clears it; substitute the project path and the placeholders.
 
-`scripts/` is relative to this skill's base directory — the directory the `skill` tool reported when this skill loaded. Run `cd` there first, or prefix the path.
+`scripts/` is relative to this skill's base directory — `cd` there first, or prefix the path.
 
 Full command reference: `references/state.md`. For the main loop only, this subset is enough:
 
 ```bash
-research_state.py init   <project> --question ... --falsifier ... --scope ...
-research_state.py next   <project>
-research_state.py advance <project> --to <stage>
+python -X utf8 scripts/research_state.py init   <project> --question ... --falsifier ... --scope ...
+python -X utf8 scripts/research_state.py next   <project>
+python -X utf8 scripts/research_state.py advance <project> --to <stage>
 ```
 
 ## 2. The Loop
@@ -83,14 +83,14 @@ Three rules follow:
 Before a full run, the decision rule must already be in the ledger:
 
 ```bash
-research_state.py prereg add <project> --prediction "y rises ≥5% over control" \
+python -X utf8 scripts/research_state.py prereg add <project> --prediction "y rises ≥5% over control" \
   --decision-rule "supported if the CI excludes 0; otherwise inconclusive"
 ```
 
 The rule is refused if either `--prediction` or `--decision-rule` is missing: a pre-registration without a decision rule cannot be contradicted. After the run, compare:
 
 ```bash
-research_state.py prereg compare <project> --id P1 --observed "+5.1%, CI [1.2,9.0]" --matched yes
+python -X utf8 scripts/research_state.py prereg compare <project> --id P1 --observed "+5.1%, CI [1.2,9.0]" --matched yes
 ```
 
 `matched no` is a result, not a failure. What you may never do is edit the rule after seeing the number. The `write` gate warns about any prediction never compared, because an uncompared prediction is indistinguishable from a post-hoc story.
@@ -108,7 +108,7 @@ Self-direction is authorized by the loop, not by the user's silence. Read `refer
 Uncertainty is not a reason to stop; it is a set of branches to open, each with a kill criterion and a budget:
 
 ```bash
-research_state.py branch add <project> --question "is the gain an artifact of the split?" \
+python -X utf8 scripts/research_state.py branch add <project> --question "is the gain an artifact of the split?" \
   --kill-criteria "dies if the gain survives a re-split" --budget "one afternoon"
 ```
 

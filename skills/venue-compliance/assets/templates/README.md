@@ -16,23 +16,28 @@ Flat directory — all conference folders are at the top level.
 # This venue's template set includes this file; the identical bytes are at the path above.
 ```
 
-A venue whose file genuinely differs keeps a **real** file at its own path — for example `VLDB/acmart.cls` is the PVLDB-specific class, stored in full. Pointers exist only where the bytes are identical to another copy.
+A venue whose file genuinely differs keeps a **real** file at its own path — for example `VLDB/acmart.cls` is stock acmart v1.70, stored in full because the newer version changed layout. Pointers exist only where the bytes are identical to another copy.
 
 To use a template:
 
-1. Copy the venue directory into your project.
-2. For any file whose first line starts with `# Identical to`, copy the named file over it:
+1. Copy the venue directory into your project, resolving every pointer as you go:
    ```bash
-   cd your_project
-   for f in *.cls *.bst *.bib *.sty; do
-     [ -f "$f" ] || continue
-     head -1 "$f" | grep -q '^# Identical to ' &&
-       cp "path/to/templates/$(head -1 "$f" | sed 's/^# Identical to //')" "$f"
-   done
+   python path/to/templates/resolve_pointers.py CVPR my_paper
    ```
-3. Compile as usual.
+   The bundled `resolve_pointers.py` copies the venue directory and replaces **every** pointer with its real bytes. It reads `_shared/MANIFEST.json`, so it covers pointers of every extension and in nested subdirectories (`.tex`, `.cls`, `.sty`, `.bst`, `.bib`, `.dtx`, `.ins`, `.png`, `.pdf`, `Makefile`, `sec/*`), not just a few globbed extensions.
+2. Confirm no pointer is left behind — every remaining file should be real content. This works on Linux/macOS and in Git Bash:
+   ```bash
+   grep -rl '^# Identical to _shared/' my_paper
+   ```
+   In Windows PowerShell:
+   ```powershell
+   Get-ChildItem my_paper -Recurse -File | Where-Object {
+     (Get-Content $_.FullName -TotalCount 1) -like '# Identical to _shared/*' }
+   ```
+   Both commands must print nothing.
+3. Compile as usual (e.g. `pdflatex main && bibtex main && pdflatex main && pdflatex main`).
 
-`_shared/MANIFEST.json` maps every pointer path to its target. That manifest is the authority: resolve a pointer through it rather than trusting the file's own first line, and never assume a path listed above is real content because it is listed.
+`_shared/MANIFEST.json` maps every pointer path to its target. That manifest is the authority: resolve a pointer through it rather than trusting the file's own first line, and never assume a path listed above is real content because it is listed. `resolve_pointers.py` resolves only pointers — real venue files are copied verbatim and never overwritten.
 
 ```
 venue-compliance/assets/templates/
@@ -56,7 +61,7 @@ venue-compliance/assets/templates/
 |   |-- acl.sty                    # ACL style (from github.com/acl-org/acl-style-files) -> _shared
 |   |-- acl_latex.tex              # Template -> _shared
 |-- LIPIcs/                        # LIPIcs (Dagstuhl)
-|   |-- lipics.cls                 # LIPIcs v2021 class (real file)
+|   |-- lipics-v2021.cls           # LIPIcs v2021 class -> _shared (name must match \ProvidesClass)
 |   |-- lipics-v2021-authors-guidelines.pdf
 |   |-- lipics-v2021-sample-article.tex / .bib
 |-- SIAM/                          # SIAM
@@ -87,7 +92,8 @@ venue-compliance/assets/templates/
 |   |-- ieeenat_fullname.bst
 |   |-- sec/
 |-- ICCV/                          # ICCV 2026 (CVF/TheCVF, same as CVPR)
-|   |-- iccv.sty
+|   |-- iccv.sty                   # same bytes as CVPR's cvpr.sty
+|   |-- cvpr.sty                   # the sample does \usepackage{cvpr}; TeX resolves by filename
 |   |-- main.tex / preamble.tex / rebuttal.tex
 |   |-- main.bib
 |   |-- ieeenat_fullname.bst
@@ -95,7 +101,7 @@ venue-compliance/assets/templates/
 |-- ECCV/                          # ECCV 2026
 |   |-- eccv.sty                  # (from github.com/paolo-favaro/paper-template)
 |   |-- eccvabbrv.sty
-|   |-- llncs.cls                 # LNCS base class -> _shared
+|   |-- llncs.cls                 # LNCS v2.22 real file: ECCV pins the 2022 class, _shared has v2.24
 |   |-- main.tex / main.bib
 |   |-- splncs04.bst              # -> _shared
 |   |-- ECCV_2026_Paper_Template.pdf
@@ -112,14 +118,14 @@ venue-compliance/assets/templates/
 |   |-- iclr2019_conference.sty
 |-- MICRO/                         # MICRO 2026
 |   |-- main.tex                  # (from microarch.org/micro59, Feb 2026)
-|   |-- acmart.cls                # Conference-specific version (real file)
-|   |-- ACM-Reference-Format.bst  # -> _shared
-|   |-- sample-base.bib           # -> _shared
+|   |-- acmart.cls                # stock acmart v2.14 real file: newer than the shared v1.55
+|   |-- ACM-Reference-Format.bst  # real file: acmart v1.90 bst (Mar 2023), newer than the shared 2017 one
+|   |-- sample-base.bib           # real file: short 4-entry bib, unlike the shared 265-entry one
 |-- VLDB/                          # VLDB/PVLDB
-|   |-- acmart.cls                # VLDB-specific (from github.com/cwida/pvldbstyle, real file)
+|   |-- acmart.cls                # older stock acmart v1.70 real file: retained because the newer versions changed layout
 |   |-- main.tex                  # PVLDB template
 |   |-- sample.bib
-|   |-- ACM-Reference-Format.bst  # -> _shared
+|   |-- ACM-Reference-Format.bst  # real file: 2017 bst plus later upstream ACM fixes (articleno, location), so it differs from the shared copy
 |   |-- figures/
 |-- MICCAI/                        # MICCAI 2026
 |   |-- MICCAI2026-main conference paper template.tex
@@ -132,6 +138,7 @@ venue-compliance/assets/templates/
 |   |-- IEEEtran.cls              # Conference-specific version (real file)
 |-- SoCG/                          # SoCG (Computational Geometry)
 |   |-- socg-lipics-v2021.cls     # (from computational-geometry.org, v0.9, 2022)
+|   |-- lipics-v2021.cls          # -> _shared; the wrapper \LoadClass{lipics-v2021}, so it must be present
 |   |-- (uses LIPIcs base class, line-counting instead of page-counting)
 |
 |-- [Per-Conference ACM Folders - full acmart package]

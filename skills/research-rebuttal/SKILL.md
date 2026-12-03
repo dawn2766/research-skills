@@ -1,6 +1,6 @@
 ---
 name: research-rebuttal
-description: "Write rebuttals, author responses, revision letters, and resubmission plans. Use for 审稿意见回复, rebuttal, response to reviewers, revision ledger, 回复信, and 重投. Every promise must be backed by a change you can actually make or evidence you actually have. Writing the revised manuscript belongs to research-writing."
+description: "Write rebuttals, author responses, revision letters, and resubmission plans. Covers response to reviewers, revision ledgers, and resubmission after rejection. Every promise must be backed by a change you can actually make or evidence you actually have. Writing the revised manuscript belongs to research-writing."
 metadata:
   family: research
   requires: research-core

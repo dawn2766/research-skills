@@ -98,7 +98,10 @@ def save(project: Path, state: dict) -> None:
         if os.path.exists(tmp):
             os.unlink(tmp)
         raise
-    (project / DIGEST_FILE).write_text(render_digest(state), encoding="utf-8", newline="\n")
+    # Python 3.9 Path.write_text has no `newline`; the digest already ends
+    # every line with "\n", so write it through open() instead.
+    with open(project / DIGEST_FILE, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(render_digest(state))
 
 
 # ------------------------------------------------------------------- rendering
@@ -181,8 +184,13 @@ def evaluate_gate(state: dict, stage: str) -> dict:
             "set-question DIR --text ... --falsifier '<observation that would refute it>'")
         chk("the question names a scope", _nonempty(q.get("scope")),
             "an unbounded question cannot be answered", "set-question DIR --scope ...")
+        # CJK text has no spaces, so a whitespace word count calls any Chinese
+        # falsifier a slogan. Count CJK characters instead when they dominate.
+        falsifier = str(q.get("falsifier") or "")
+        cjk = sum(1 for ch in falsifier if "\u4e00" <= ch <= "\u9fff")
+        granularity = cjk if cjk > len(falsifier.split()) else len(falsifier.split())
         chk("the falsifier is a concrete observation",
-            len(str(q.get("falsifier") or "").split()) >= 3,
+            granularity >= 3,
             "a one- or two-word falsifier cannot be checked",
             "state the observation, not a slogan", severity="advisory")
     elif stage == "prior_art":
@@ -398,6 +406,11 @@ def cmd_prior(args):
     project = Path(args.dir).resolve()
     state = load(project)
     existing = state.setdefault("prior_art", [])
+    duplicate = next((p for p in existing
+                      if p.get("work") == args.work and p.get("locator") == args.locator), None)
+    if duplicate is not None:
+        die(f"prior art {duplicate['id']} already records {args.work} at {args.locator}; "
+            f"`prior` records one work per locator")
     _record(state, "prior_art", {
         "id": f"W{len(existing) + 1}", "work": args.work, "relation": args.relation,
         "locator": args.locator, "note": args.note or "", "at": now(),
@@ -484,6 +497,8 @@ def cmd_claim(args):
     state = load(project)
     claims = state.setdefault("claims", [])
     if args.action == "add":
+        if not _nonempty(args.text):
+            die("`claim add` needs --text; the claim text is the unit of scientific output")
         cid = args.id or f"C{len(claims) + 1}"
         if any(c["id"] == cid for c in claims):
             die(f"claim {cid} already exists")
@@ -619,11 +634,15 @@ def cmd_review(args):
         save(project, state)
         print(f"round {args.round}: {target['blocking_resolved']}/{target['blocking']} blocking resolved")
         return 0
-    reviews.append({"round": len(reviews) + 1, "blocking": args.blocking,
+    if args.round is not None and any(r["round"] == args.round for r in reviews):
+        die(f"review round {args.round} already exists; "
+            f"--action resolve updates it, a new round gets the next number")
+    round_no = args.round if args.round is not None else len(reviews) + 1
+    reviews.append({"round": round_no, "blocking": args.blocking,
                     "major": args.major, "minor": args.minor,
                     "blocking_resolved": 0, "note": args.note or "", "at": now()})
     save(project, state)
-    print(f"review round {len(reviews)} recorded: "
+    print(f"review round {round_no} recorded: "
           f"{args.blocking} blocking / {args.major} major / {args.minor} minor")
     return 0
 
@@ -969,7 +988,9 @@ def build_parser():
 
     p = add_multi("review", cmd_review, "record or resolve an adversarial review round",
                   ["add", "resolve"], default_action="add")
-    p.add_argument("--round", type=int)
+    p.add_argument("--round", type=int,
+                   help="round number; omit to append the next one. Re-adding an "
+                        "existing round is refused — use --action resolve to update it")
     p.add_argument("--blocking", type=int, default=0)
     p.add_argument("--major", type=int, default=0)
     p.add_argument("--minor", type=int, default=0)

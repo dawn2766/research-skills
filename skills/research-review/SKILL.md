@@ -1,6 +1,6 @@
 ---
 name: research-review
-description: "Review a research manuscript and say whether it will survive review. Use for 审稿, 文章审核, 稿子有什么硬伤, 结论站得住吗, 投稿成熟度, writing review, and version comparison. Returns a structured, severity-ranked review. Does not rewrite the paper — requested prose edits belong to research-writing; judging an idea before the work exists belongs to research-ideation."
+description: "Review a research manuscript and say whether it will survive review: hard flaws, whether the conclusions hold, submission readiness, and version comparison. Returns a structured, severity-ranked review. Does not rewrite the paper — requested prose edits belong to research-writing; judging an idea before the work exists belongs to research-ideation."
 metadata:
   family: research
   requires: research-core
@@ -84,6 +84,7 @@ Each finding: location, what is wrong, why it matters, and the smallest fix. Fin
 ## 6. Honesty Rules
 
 Severity follows the evidence: do not soften a finding to be agreeable, do not raise one to seem thorough, and do not penalize a paper for lacking something its contribution does not require. Do not ask for experiments that cannot change the conclusion. Distinguish `this is wrong` from `I would have done it differently`. If the work is sound, say so in one line and stop.
-## Version Comparison
+
+## 7. Version Comparison
 
 When comparing revisions, review the delta: which prior findings were resolved, which were not, and whether the new text introduced new problems. Do not re-review from scratch, and do not credit a fix that only restates the claim.

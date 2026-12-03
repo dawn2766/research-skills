@@ -12,11 +12,13 @@ import json
 import time
 from typing import Dict, List, Tuple, Optional
 from collections import defaultdict
+from pathlib import Path
 from urllib.parse import quote
 
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
 
 from _common import parse_bibtex_file as _parse_bibtex_file  # noqa: E402
+from _common import read_text_file  # noqa: E402
 
 # Typical reference-list lengths, as (minimum, typical maximum, display name).
 #
@@ -58,7 +60,7 @@ class CitationValidator:
         # Required fields by entry type
         self.required_fields = {
             'article': ['author', 'title', 'journal', 'year'],
-            'book': ['title', 'publisher', 'year'],  # author OR editor
+            'book': ['author', 'title', 'publisher', 'year'],  # author OR editor
             'inproceedings': ['author', 'title', 'booktitle', 'year'],
             'incollection': ['author', 'title', 'booktitle', 'publisher', 'year'],
             'phdthesis': ['author', 'title', 'school', 'year'],
@@ -319,7 +321,7 @@ class CitationValidator:
         
         return duplicates
     
-    def parse_manuscript_citations(self, filepath: str) -> List[str]:
+    def parse_manuscript_citations(self, filepath: str) -> Optional[List[str]]:
         """
         Parse a manuscript file (Markdown or LaTeX) and extract all cited keys.
         
@@ -327,14 +329,16 @@ class CitationValidator:
             filepath: Path to manuscript file
             
         Returns:
-            List of cited citation keys
+            List of cited citation keys, or None when the file could not be read.
         """
+        # Try the encodings a Windows editor may have used: UTF-8 (with or
+        # without BOM) first, then the GBK/cp936 default for a Chinese locale.
+        # Failing open to "0 citations" would certify a manuscript never read.
         try:
-            with open(filepath, 'r', encoding='utf-8') as f:
-                content = f.read()
-        except Exception as e:
+            content = read_text_file(filepath)
+        except (OSError, UnicodeDecodeError) as e:
             print(f'Error reading manuscript file {filepath}: {e}', file=sys.stderr)
-            return []
+            return None
         
         cited_keys = set()
         
@@ -494,49 +498,59 @@ class CitationValidator:
             manuscript_results['checked'] = True
             manuscript_results['manuscript_filepath'] = manuscript_filepath
             
-            # Parse cited keys
+            # Parse cited keys. A read failure is reported as such: continuing
+            # with an empty list would certify 0 citations in a manuscript that
+            # was never read, and flag the whole bibliography as unused.
             cited_keys = self.parse_manuscript_citations(manuscript_filepath)
-            manuscript_results['cited_keys'] = cited_keys
-            
-            bib_keys = {entry['key'] for entry in entries}
-            
-            # Missing references: cited in manuscript but not defined in BibTeX
-            missing_keys = [key for key in cited_keys if key not in bib_keys]
-            manuscript_results['missing_keys'] = missing_keys
-            for key in missing_keys:
+            if cited_keys is None:
+                manuscript_results['checked'] = False
+                manuscript_results['read_error'] = True
                 all_errors.append({
-                    'type': 'unresolved_citation',
-                    'entry': key,
+                    'type': 'manuscript_unreadable',
                     'severity': 'high',
-                    'message': f'Unresolved citation: Key "@{key}" is cited in manuscript "{manuscript_filepath}" but not defined in the BibTeX file.'
+                    'message': f'Cannot read manuscript "{manuscript_filepath}"; citation cross-check was not performed.'
                 })
+            else:
+                manuscript_results['cited_keys'] = cited_keys
+                bib_keys = {entry['key'] for entry in entries}
                 
-            # Unused references: defined in BibTeX but not cited in manuscript
-            unused_keys = [key for key in bib_keys if key not in cited_keys]
-            manuscript_results['unused_keys'] = unused_keys
-            for key in unused_keys:
-                all_warnings.append({
-                    'type': 'unused_citation',
-                    'entry': key,
-                    'severity': 'medium',
-                    'message': f'Unused citation: Reference "{key}" is defined in the BibTeX file but not cited in the manuscript.'
-                })
-                
-            # Check the count of ACTUALLY used citations
-            actual_count = len(cited_keys) - len(missing_keys)
-            if target_min is not None:
-                if min_count is not None and actual_count < min_count:
-                    count_errors.append({
-                        'type': 'manuscript_below_requested_minimum',
+                # Missing references: cited in manuscript but not defined in BibTeX
+                missing_keys = [key for key in cited_keys if key not in bib_keys]
+                manuscript_results['missing_keys'] = missing_keys
+                for key in missing_keys:
+                    all_errors.append({
+                        'type': 'unresolved_citation',
+                        'entry': key,
                         'severity': 'high',
-                        'message': f'The manuscript cites {actual_count} references, below the requested minimum of {min_count}.'
+                        'message': f'Unresolved citation: Key "@{key}" is cited in manuscript "{manuscript_filepath}" but not defined in the BibTeX file.'
                     })
-                elif actual_count < target_min:
-                    count_warnings.append({
-                        'type': 'low_manuscript_citation_count',
+                    
+                # Unused references: defined in BibTeX but not cited in manuscript
+                unused_keys = [key for key in bib_keys if key not in cited_keys]
+                manuscript_results['unused_keys'] = unused_keys
+                for key in unused_keys:
+                    all_warnings.append({
+                        'type': 'unused_citation',
+                        'entry': key,
                         'severity': 'medium',
-                        'message': f'The manuscript cites {actual_count} references, below the {venue_name or "specified standard"} rule of thumb of {target_min}-{target_max or "+"}. This is a heuristic, not a submission requirement.'
+                        'message': f'Unused citation: Reference "{key}" is defined in the BibTeX file but not cited in the manuscript.'
                     })
+                    
+                # Check the count of ACTUALLY used citations
+                actual_count = len(cited_keys) - len(missing_keys)
+                if target_min is not None:
+                    if min_count is not None and actual_count < min_count:
+                        count_errors.append({
+                            'type': 'manuscript_below_requested_minimum',
+                            'severity': 'high',
+                            'message': f'The manuscript cites {actual_count} references, below the requested minimum of {min_count}.'
+                        })
+                    elif actual_count < target_min:
+                        count_warnings.append({
+                            'type': 'low_manuscript_citation_count',
+                            'severity': 'medium',
+                            'message': f'The manuscript cites {actual_count} references, below the {venue_name or "specified standard"} rule of thumb of {target_min}-{target_max or "+"}. This is a heuristic, not a submission requirement.'
+                        })
 
         all_errors.extend(count_errors)
         all_warnings.extend(count_warnings)
@@ -637,6 +651,10 @@ def main():
     
     args = parser.parse_args()
     
+    if not Path(args.file).is_file():
+        print(f'Error: Input file not found: {args.file}', file=sys.stderr)
+        sys.exit(1)
+    
     # Validate file
     validator = CitationValidator()
     report = validator.validate_file(
@@ -664,7 +682,6 @@ def main():
         print(f'  Actual unique citations in manuscript: {len(m_res["cited_keys"])}')
         print(f'  Missing/unresolved: {len(m_res["missing_keys"])}')
         print(f'  Unused in bib file: {len(m_res["unused_keys"])}')
-        
     print(f'Valid entries: {report["valid_entries"]}')
     print(f'Errors: {len(report["errors"])}')
     print(f'Warnings: {len(report["warnings"])}')

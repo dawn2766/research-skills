@@ -38,7 +38,10 @@ LATEX_CITE = re.compile(
     r"\s*(?:\[[^\]]*\]\s*){0,2}\{([^}]*)\}"
 )
 # Pandoc / Markdown: [@key], [@key, p. 3], [see @a; @b]
-PANDOC_CITE = re.compile(r"@([A-Za-z0-9_:.\-+/]+[A-Za-z0-9])")
+# The left-context guard rejects an e-mail address (`foo@bar.com`), which would
+# otherwise become a "citation" of `bar.com` and fail the run with a false
+# "no matching entry".
+PANDOC_CITE = re.compile(r"(?<![A-Za-z0-9_.\-])@([A-Za-z0-9_:.\-+/]+[A-Za-z0-9])")
 # Numeric styles: [?] is unresolved; [3], [3,4], [3-5]
 NUMERIC_CITE = re.compile(r"(?<!\\)\[(\d+(?:\s*[,\u2013\-]\s*\d+)*)\]")
 
@@ -214,6 +217,17 @@ def main(argv: list[str] | None = None) -> int:
                 out_lines.append(
                     f"{index}\t{row['key']}\t{title}\t{year}\t{context}\t"
                 )
+        # Same uncited block as the markdown ledger, as tab-separated rows
+        # (key, title, year). `--only-uncited` used to print the header alone.
+        if uncited:
+            out_lines.append("")
+            out_lines.append(f"# {len(uncited)} entries never cited")
+            out_lines.append("key\ttitle\tyear")
+            for uncited_key in uncited:
+                fields = by_key[uncited_key]["fields"]
+                title = str(fields.get("title", "")).replace("\t", " ")
+                year = str(fields.get("year", ""))
+                out_lines.append(f"{uncited_key}\t{title}\t{year}")
 
     text = "\n".join(out_lines) + "\n"
     if args.output:

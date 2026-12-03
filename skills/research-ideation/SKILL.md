@@ -1,6 +1,6 @@
 ---
 name: research-ideation
-description: "Judge and develop research ideas. Use for 思路审核, 靠谱吗, 值得做吗, 创新够不够, idea review, 找方向, 方向探索, 优化idea, 具象化idea, and rescue routes — both evaluating whether an idea is worth pursuing and shaping a rough idea into a testable one. Concept stage only; does not assess manuscript evidence, write prose, or run experiments."
+description: "Judge and develop research ideas: is this worth doing, novel enough, and how to shape a rough idea into a testable one, including rescue routes. Concept stage only; does not assess manuscript evidence, write prose, or run experiments."
 metadata:
   family: research
   requires: research-core

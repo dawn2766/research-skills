@@ -61,10 +61,8 @@ class TestNoFalsePositives(unittest.TestCase):
         self.assertEqual([], sev("The method may generalize to nearby scenes.", "warning"))
 
     def test_negation_kept(self):
-        self.assertEqual([], sev("We do not claim to have solved tracking.", "warning")
-                         if False else
-                         [i for i in sev("We do not evaluate outdoor scenes.", "warning")
-                          if i["code"] == "defensive/denial_led_scope"])
+        self.assertEqual([], [i for i in sev("We do not evaluate outdoor scenes.", "warning")
+                              if i["code"] == "defensive/denial_led_scope"])
 
     def test_technical_terms_not_warned(self):
         text = "We optimize a robust objective over a multimodal loss landscape."

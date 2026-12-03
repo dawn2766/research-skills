@@ -20,7 +20,10 @@ __all__ = [
     "format_pages",
     "protect_title",
     "parse_bibtex",
+    "parse_bibtex_document",
+    "parse_bibtex_document_file",
     "parse_bibtex_file",
+    "read_text_file",
     "render_entry",
     "use_utf8_stdout",
 ]
@@ -149,16 +152,38 @@ def protect_title(title: str) -> str:
 
 # ---------------------------------------------------------------- BibTeX I/O
 
-_ENTRY_START = re.compile(r"@([A-Za-z]+)\s*([{(])\s*([^,\s]+)\s*,", re.M)
+# A block starts at `@type` and its `{` or `(` delimiter.
+_BLOCK_START = re.compile(r"@([A-Za-z]+)\s*([{(])")
+# An entry's head: `key,` or a fieldless `key`.
+_ENTRY_HEAD = re.compile(r"\s*([^,\s]+)\s*(?:,|$)")
+_SPECIAL_TYPES = {"comment", "string", "preamble"}
 
 
-def _split_entries(text: str) -> List[Tuple[str, str, str]]:
-    """Yield (entry_type, key, body) triples from BibTeX source."""
-    out: List[Tuple[str, str, str]] = []
-    for m in _ENTRY_START.finditer(text):
-        etype, opener, key = m.group(1), m.group(2), m.group(3)
+class _Macro(str):
+    """A bare value like `booktitle = cvpr`: a reference to an `@string` macro.
+
+    Kept as a marker type so rendering can re-emit it unbraced; `{cvpr}` would
+    turn the reference into the literal text "cvpr" and silently lose the
+    proceedings name the macro expands to.
+    """
+
+
+def _scan_blocks(text: str) -> List[Tuple[str, str, str, int, int, bool]]:
+    """Every `@type{...}` / `@type(...)` block as (type, body, raw, start, end, closed).
+
+    Scanning all blocks, not only the `@type{key,` shape, is what lets a caller
+    notice a block the entry parser cannot represent (e.g. `@article[Key`) and
+    keep it instead of silently dropping it.
+    """
+    blocks: List[Tuple[str, str, str, int, int, bool]] = []
+    pos = 0
+    while True:
+        m = _BLOCK_START.search(text, pos)
+        if not m:
+            return blocks
+        opener = m.group(2)
         closer = "}" if opener == "{" else ")"
-        # The entry's own brace precedes `m.end()`, so the body starts at depth 0
+        # The block's own brace precedes `m.end()`, so the body starts at depth 0
         # and only braces inside the body are counted. Tracking the delimiter from
         # the match group (not from a fixed offset) keeps `{...}` and `(...)`
         # entries from desynchronising.
@@ -172,7 +197,22 @@ def _split_entries(text: str) -> List[Tuple[str, str, str]]:
                     break
                 depth -= 1
             i += 1
-        out.append((etype, key, text[m.end():i]))
+        closed = i < len(text)
+        end = i + 1 if closed else len(text)
+        blocks.append((m.group(1), text[m.end():i], text[m.start():end],
+                       m.start(), end, closed))
+        pos = end
+
+
+def _split_entries(text: str) -> List[Tuple[str, str, str]]:
+    """Yield (entry_type, key, body) triples from BibTeX source."""
+    out: List[Tuple[str, str, str]] = []
+    for etype, body, _raw, _start, _end, closed in _scan_blocks(text):
+        if not closed or etype.lower() in _SPECIAL_TYPES:
+            continue
+        head = _ENTRY_HEAD.match(body)
+        if head:
+            out.append((etype, head.group(1), body[head.end():]))
     return out
 
 
@@ -212,9 +252,11 @@ def _parse_fields(body: str) -> "OrderedDict[str, str]":
             j = i
             while j < n and body[j] not in ",\n":
                 j += 1
-            value = body[i:j].strip()
+            bare = body[i:j].strip()
+            value = _Macro(bare) if bare.isidentifier() else bare
             i = j
-        fields[name] = re.sub(r"\s+", " ", value).strip()
+        normalized = re.sub(r"\s+", " ", value).strip()
+        fields[name] = _Macro(normalized) if isinstance(value, _Macro) else normalized
     return fields
 
 
@@ -222,14 +264,77 @@ def parse_bibtex(text: str) -> List[Dict]:
     """Parse BibTeX source into `[{key, type, fields}]`."""
     entries = []
     for etype, key, body in _split_entries(text):
-        if etype.lower() in {"comment", "string", "preamble"}:
-            continue
         entries.append({"key": key, "type": etype.lower(), "fields": _parse_fields(body)})
     return entries
 
 
+# Encodings tried in order. A Chinese-locale Windows console and editors there
+# still default to GBK (cp936); a UTF-8-only read fails on the whole manuscript.
+_TEXT_ENCODINGS = ("utf-8-sig", "utf-8", "gbk")
+
+
+def read_text_file(filepath: str) -> str:
+    """Read a text file, falling back through the usual locale encodings.
+
+    Raises the last decode error when nothing works, so a caller can report a
+    real failure instead of silently producing empty content.
+    """
+    raw = Path(filepath).read_bytes()
+    error: Optional[Exception] = None
+    for encoding in _TEXT_ENCODINGS:
+        try:
+            return raw.decode(encoding)
+        except UnicodeDecodeError as exc:
+            error = exc
+    raise error  # type: ignore[misc]
+
+
+def parse_bibtex_document(text: str) -> Tuple[List[Dict], List[str], List[str]]:
+    """Parse BibTeX source into (entries, preserved blocks, dropped blocks).
+
+    `preserved` holds the `@comment` / `@string` / `@preamble` blocks, or the raw
+    text of any block the entry parser cannot represent -- both come back verbatim
+    so a rewriter can re-emit them instead of deleting them. `dropped` names input
+    the rewriter cannot represent at all: an unterminated block, or an `@` inside
+    text between blocks (e.g. `@article[Key`), either of which would vanish.
+    """
+    entries: List[Dict] = []
+    preserved: List[str] = []
+    dropped: List[str] = []
+    prev_end = 0
+    for etype, body, raw, start, end, closed in _scan_blocks(text):
+        gap = text[prev_end:start]
+        if "@" in gap:
+            dropped.append(_snippet(gap))
+        prev_end = end
+        if not closed:
+            dropped.append(_snippet(raw))
+        elif etype.lower() in _SPECIAL_TYPES:
+            preserved.append(raw.strip())
+        else:
+            head = _ENTRY_HEAD.match(body)
+            if not head:
+                preserved.append(raw.strip())
+            else:
+                entries.append({"key": head.group(1), "type": etype.lower(),
+                                "fields": _parse_fields(body[head.end():])})
+    tail = text[prev_end:]
+    if "@" in tail:
+        dropped.append(_snippet(tail))
+    return entries, preserved, dropped
+
+
+def _snippet(text: str) -> str:
+    """First line of unrepresented text, for the refusal message."""
+    return text.strip().splitlines()[0].strip()[:120]
+
+
+def parse_bibtex_document_file(filepath: str) -> Tuple[List[Dict], List[str], List[str]]:
+    return parse_bibtex_document(read_text_file(filepath))
+
+
 def parse_bibtex_file(filepath: str) -> List[Dict]:
-    return parse_bibtex(Path(filepath).read_text(encoding="utf-8-sig"))
+    return parse_bibtex(read_text_file(filepath))
 
 
 def render_entry(entry_type: str, key: str, fields: Dict[str, str]) -> str:
@@ -241,7 +346,10 @@ def render_entry(entry_type: str, key: str, fields: Dict[str, str]) -> str:
         value = fields[name]
         if value is None or str(value).strip() == "":
             continue
-        lines.append(f"  {name:<13} = {{{value}}},")
+        if isinstance(value, _Macro):
+            lines.append(f"  {name:<13} = {value},")
+        else:
+            lines.append(f"  {name:<13} = {{{value}}},")
     if len(lines) > 1:
         lines[-1] = lines[-1].rstrip(",")
     lines.append("}")

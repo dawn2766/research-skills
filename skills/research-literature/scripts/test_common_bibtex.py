@@ -22,7 +22,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from _common import parse_bibtex, parse_bibtex_file  # noqa: E402
+from _common import (  # noqa: E402
+    parse_bibtex,
+    parse_bibtex_document,
+    parse_bibtex_file,
+    render_entry,
+)
 
 THREE = """@inproceedings{He2016Deep,
   title = {Deep Residual Learning for Image Recognition},
@@ -106,6 +111,50 @@ class TestEntryBoundaries(unittest.TestCase):
             entries = parse_bibtex_file(str(path))
         self.assertEqual(len(entries), 3)
         self.assertEqual(entries[0]["fields"]["year"], "2016")
+
+
+class TestDocumentBlocks(unittest.TestCase):
+    """Blocks the entry parser skips must come back for the rewriter to keep."""
+
+    def test_string_and_preamble_are_preserved(self):
+        text = (
+            '@string{cvpr = "Proc. CVPR"}\n\n'
+            "@preamble{\"\\\\newcommand{\\\\noop}[1]{}\"}\n\n"
+            "@article{A,\n  booktitle = cvpr,\n  year = {2021}\n}\n"
+        )
+        entries, preserved, dropped = parse_bibtex_document(text)
+        self.assertEqual([e["key"] for e in entries], ["A"])
+        self.assertEqual(dropped, [])
+        self.assertEqual(len(preserved), 2)
+        self.assertTrue(preserved[0].startswith("@string{cvpr"))
+        self.assertTrue(preserved[1].startswith("@preamble"))
+
+    def test_macro_value_renders_unbraced(self):
+        """`booktitle = cvpr` must stay a macro reference, not become `{cvpr}`."""
+        entry = parse_bibtex("@article{A,\n  booktitle = cvpr,\n  year = {2021}\n}\n")[0]
+        self.assertIn("= cvpr", render_entry("article", "A", entry["fields"]))
+        # A quoted or braced value is literal text and stays braced.
+        literal = parse_bibtex('@article{B,\n  booktitle = {cvpr},\n  year = {2021}\n}\n')[0]
+        self.assertIn("= {cvpr}", render_entry("article", "B", literal["fields"]))
+
+    def test_unparseable_entry_is_reported_as_dropped(self):
+        text = "@article[Bad2021, title = {Broken}]\n\n@article{Good,\n  year = {2022}\n}\n"
+        entries, preserved, dropped = parse_bibtex_document(text)
+        self.assertEqual([e["key"] for e in entries], ["Good"])
+        self.assertEqual(preserved, [])
+        self.assertEqual(len(dropped), 1)
+        self.assertIn("@article[Bad2021", dropped[0])
+
+    def test_unterminated_block_is_reported_as_dropped(self):
+        text = "@article{A,\n  year = {2021}\n"   # no closing brace
+        _entries, _preserved, dropped = parse_bibtex_document(text)
+        self.assertEqual(len(dropped), 1)
+
+    def test_plain_entries_produce_nothing_preserved(self):
+        entries, preserved, dropped = parse_bibtex_document(THREE)
+        self.assertEqual(len(entries), 3)
+        self.assertEqual(preserved, [])
+        self.assertEqual(dropped, [])
 
 
 if __name__ == "__main__":

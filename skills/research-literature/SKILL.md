@@ -1,6 +1,6 @@
 ---
 name: research-literature
-description: "Manage a bibliography: turn identifiers into BibTeX entries, format, deduplicate, and validate .bib files. Use for DOI to BibTeX, arXiv/PMID to BibTeX, BibTeX 生成, .bib 格式化, 去重, 引用校验, BibTeX 检查, citation key 规范, and reference list cleanup. Audits whether entries are complete and resolvable; finding papers and searching prior art is a separate skill."
+description: "Manage a bibliography: turn identifiers into BibTeX (DOI, arXiv, PMID), format, deduplicate, and validate .bib files, normalize citation keys, clean reference lists. Audits whether entries are complete and resolvable; finding papers and searching prior art is research-search."
 metadata:
   family: research
   requires: research-core
@@ -35,7 +35,7 @@ Never fabricate an entry to fill a slot. If a needed citation does not exist, sa
 
 ## 2. Identifier To BibTeX
 
-**Run every `scripts/...` command in this skill from its base directory** — the directory the `skill` tool reported when it loaded. A relative `scripts/` path run from the user's workspace fails with `can't open file ...\workspace\scripts\doi_to_bibtex.py`; `cd` to the base directory first or prefix the script path with it.
+**Run every `scripts/...` command in this skill from its base directory.** A relative `scripts/` path run from the user's workspace fails with `can't open file ...\workspace\scripts\doi_to_bibtex.py`.
 
 ```bash
 python scripts/doi_to_bibtex.py 10.1109/CVPR.2016.90
@@ -48,10 +48,10 @@ Resolves through DOI content negotiation (Crossref / DataCite / mEDRA) and print
 If one of the two raises `ModuleNotFoundError: No module named 'requests'`, the interpreter you picked is not the one with the dependency — not a broken script. Probe and switch interpreter before installing anything:
 
 ```bash
-python  -c "import sys, requests; print(sys.executable, requests.__version__)"
-python3 -c "import sys, requests; print(sys.executable, requests.__version__)"
-py -3   -c "import sys, requests; print(sys.executable, requests.__version__)"
+python -c "import sys, requests; print(sys.executable, requests.__version__)"
 ```
+
+Other interpreters (`python3`, `py -3`) are worth trying only where they exist; on Windows `python3` is usually the Store stub and `py` may be absent.
 
 Use the absolute path of the interpreter that succeeds for the rest of the task. On Windows the bare `python` may resolve to a Store stub with nothing installed. Only if no interpreter has `requests`, install it once (`python -m pip install requests`) or resolve the DOI through a browser and hand-write the entry from the publisher page — never present a partial entry as complete.
 

@@ -1,6 +1,6 @@
 ---
 name: research-search
-description: "Find, verify, and track research literature. Use for 文献检索, 找论文, 相关工作, prior art, prior art搜索, benchmark搜索, 竞品监控, 新论文追踪, 论文跟踪, 论文查找, finding papers, related work searches, literature surveys, and research opportunity maps. Retrieves from OpenAlex, arXiv, Crossref, Semantic Scholar, and Unpaywall with reproducible provenance, then verifies each hit before reporting it. Self-contained: needs only Python 3.9+ and network access."
+description: "Find, verify, and track research literature: related work, prior art, benchmarks, competitor and new-paper tracking, literature surveys, research opportunity maps. Retrieves from OpenAlex, arXiv, Crossref, Semantic Scholar, and Unpaywall with reproducible provenance, then verifies each hit before reporting it. Self-contained: needs only Python 3.9+ and network access."
 metadata:
   family: research
   pipeline_stages: prior_art, gap
@@ -43,29 +43,31 @@ Fan out only when a second index earns its place: identifier resolution, a cover
 
 `arxiv_atom.py`, `openalex_abstract.py`, and `paginate.py` are standard-library only and run under any Python 3.9+. `extract_metadata.py` imports `requests` at module level, so **every** invocation of it needs the package, including `--help`.
 
-**Run every command below from this skill's base directory** — the directory the `skill` tool reported when it loaded. `scripts/` is relative to that directory, so the same command run from the user's workspace fails with `can't open file ...\workspace\scripts\arxiv_atom.py`. `cd` there first, or prefix the script path with it.
+**Run every command below from this skill's base directory.** `scripts/` is relative to it, so the same command run from the user's workspace fails with `can't open file ...\workspace\scripts\arxiv_atom.py`.
 
 **If a script fails with `ModuleNotFoundError`, it is the wrong interpreter, not a broken skill.** `requests` is often installed in only one of several Pythons on the machine; on Windows a bare `python` may resolve to a Microsoft Store stub with nothing installed. Probe, then reuse the absolute path that works:
 
 ```bash
-python  -c "import sys, requests; print(sys.executable, requests.__version__)"
-python3 -c "import sys, requests; print(sys.executable, requests.__version__)"
-py -3   -c "import sys, requests; print(sys.executable, requests.__version__)"
+python -c "import sys, requests; print(sys.executable, requests.__version__)"
 ```
 
+Other interpreters (`python3`, `py -3`) are worth trying only where they exist; on Windows `python3` is usually the Store stub and `py` may be absent.
+
 ```bash
-# Topic search — relevance first
-curl -s --get "https://api.openalex.org/works" \
+# Topic search — relevance first. Use `curl.exe` on Windows: in PowerShell `curl`
+# is an alias for Invoke-WebRequest and rejects these flags.
+curl.exe -s --get "https://api.openalex.org/works" \
   --data-urlencode "filter=title.search:retrieval augmented generation" \
   --data-urlencode "per-page=10" \
   --data-urlencode "mailto=$OPENALEX_EMAIL"
 
-# arXiv preprints — join terms with AND; the API turns spaces into OR (see below)
-curl -s "http://export.arxiv.org/api/query?search_query=all:rag+AND+all:retrieval&max_results=10" | \
+# arXiv preprints — join terms with AND; the API turns spaces into OR (see below).
+# Use https: the http endpoint answers 301 with an empty body, so a plain fetch pipes nothing.
+curl.exe -s "https://export.arxiv.org/api/query?search_query=all:rag+AND+all:retrieval&max_results=10" | \
   python scripts/arxiv_atom.py -
 
 # Read an OpenAlex abstract (the API returns an inverted index, not text)
-curl -s --get "https://api.openalex.org/works/W4400677132" | \
+curl.exe -s --get "https://api.openalex.org/works/W4400677132" | \
   python scripts/openalex_abstract.py - --text-only
 
 # Bounded, count-reconciled walk over a large result set
@@ -138,9 +140,10 @@ None are required; every source degrades to slower unauthenticated limits. These
 | `OPENALEX_EMAIL` | OpenAlex polite pool; also the default contact email |
 | `UNPAYWALL_EMAIL` | Unpaywall contact email; falls back to `OPENALEX_EMAIL` |
 | `CROSSREF_MAILTO` | Crossref polite pool |
+| `NCBI_EMAIL`, `NCBI_API_KEY` | NCBI E-utilities contact and rate limit, read by `extract_metadata.py` for PMID/PMCID |
 | `S2_API_KEY` | Higher Semantic Scholar limits for calls you make yourself |
 
-`paginate.py` reads the first four. `S2_API_KEY` matters only for the citation-graph calls you issue directly (§2); no bundled script uses it.
+`paginate.py` reads `OPENALEX_API_KEY` and `CROSSREF_MAILTO`; `extract_metadata.py` reads the two `NCBI_*` variables. `OPENALEX_EMAIL`, `UNPAYWALL_EMAIL`, and `S2_API_KEY` are for the calls you issue yourself (§2) — no bundled script reads them. `paginate.py` also picks up the standard `<scheme>_proxy` variables through `urllib`, like any Python HTTP client.
 
 Never echo a key, and never let one reach your output. `paginate.py` redacts `api_key`, `mailto`, and `email` from the provenance it emits; redact hand-built URLs the same way.
 
