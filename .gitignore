@@ -12,6 +12,7 @@ venv/
 # Research project ledgers and derived output (the harness writes these)
 research.json
 STATE.md
+!skills/research-pipeline/references/state.md
 research-work/
 
 # OS

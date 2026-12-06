@@ -51,7 +51,7 @@ Consequences you must handle:
 - **Never treat a pointer as the file.** Copying `assets/templates/ACM/acmart.cls` into a project gives you a text comment, not a LaTeX class, and the build fails with a confusing error.
 - **Resolve it before use.** Run `assets/templates/resolve_pointers.py <Venue> <dest>`, which copies the venue and resolves every pointer through the manifest. To resolve one file by hand, look the path up in the manifest rather than parsing the stub:
   ```bash
-  python -c "import json;m=json.load(open('assets/templates/_shared/MANIFEST.json'));print(m['ACM/acmart.cls'])"
+  python -c "import json;m=json.load(open('assets/templates/_shared/MANIFEST.json',encoding='utf-8'));print(m['ACM/acmart.cls'])"
   ```
 - **A venue that has a genuinely distinct version keeps a real file.** If a venue's `acmart.cls` differs from the common one, it is stored in full at that venue's path and that is the one to use — pointers exist only where the bytes are identical to another copy.
 

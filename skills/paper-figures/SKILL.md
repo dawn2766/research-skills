@@ -1,6 +1,6 @@
 ---
 name: paper-figures
-description: "Create and fix scientific figures, tables, charts, and method or architecture diagrams for research papers and slides: multi-panel and ablation plots, booktabs tables, matplotlib plots with error bars, publication color and layout, SVG, TikZ, PDF and PPTX export. Every number and arrow must match the supplied data and the described method. Deciding what to measure belongs to research-experiments."
+description: "Create and fix scientific figures, tables, charts, and method or architecture diagrams for research papers and slides: multi-panel and ablation plots, booktabs tables, matplotlib plots with error bars, publication color and layout, SVG, TikZ, and PDF/PNG export. Every number and arrow must match the supplied data and the described method. Deciding what to measure belongs to research-experiments."
 metadata:
   family: research
   requires: research-core

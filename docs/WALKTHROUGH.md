@@ -76,7 +76,8 @@ python -X utf8 $S prereg compare long-video --id P1 --observed "+2.1%, CI [-0.8,
 
 The failed prediction is a result: record what it rules out before touching the
 protocol. This is the point where an unguarded agent edits the decision rule.
-The rule is already in the ledger, so such an edit shows up in `history`.
+The CLI refuses to overwrite an existing `prereg` ID; changing the rule requires
+adding a new ID or backtracking to `design`, which leaves a record in the ledger.
 
 ## 6. The reviewer catches the spin
 

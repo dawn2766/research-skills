@@ -1,6 +1,6 @@
 ---
 name: research-search
-description: "Find, verify, and track research literature: related work, prior art, benchmarks, competitor and new-paper tracking, literature surveys, research opportunity maps. Retrieves from OpenAlex, arXiv, Crossref, Semantic Scholar, and Unpaywall with reproducible provenance, then verifies each hit before reporting it. Self-contained: needs only Python 3.9+ and network access."
+description: "Find, verify, and track research literature: related work, prior art, benchmarks, competitor and new-paper tracking, literature surveys, research opportunity maps. Retrieves from OpenAlex, arXiv, Crossref, Semantic Scholar, and Unpaywall with reproducible provenance, then verifies each hit before reporting it. Self-contained: Python 3.9+ stdlib for search/pagination, plus requests for extract_metadata.py."
 metadata:
   family: research
   pipeline_stages: prior_art, gap

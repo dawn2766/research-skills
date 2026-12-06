@@ -71,14 +71,20 @@ def reconstruct(inverted_index: dict[str, list[int]]) -> tuple[str, list[str]]:
 
 
 def works_from(payload: Any) -> list[dict[str, Any]]:
-    """Accept a single work, a bare list, or a `/works` list response."""
+    """Accept a single work, a bare list, a `/works` response, or paginate.py output."""
     if isinstance(payload, dict):
-        if "error" in payload or ("message" in payload and "id" not in payload and "results" not in payload):
+        if "error" in payload or (
+            "message" in payload
+            and "id" not in payload
+            and "results" not in payload
+            and "records" not in payload
+        ):
             raise InputError("OpenAlex returned an error object, not a work")
-        if isinstance(payload.get("results"), list):
-            return [w for w in payload["results"] if isinstance(w, dict)]
+        for key in ("results", "records"):
+            if isinstance(payload.get(key), list):
+                return [w for w in payload[key] if isinstance(w, dict)]
         if not payload.get("id"):
-            raise InputError("OpenAlex object lacks a work id/results array")
+            raise InputError("OpenAlex object lacks a work id or results/records array")
         return [payload]
     if isinstance(payload, list):
         return [w for w in payload if isinstance(w, dict)]

@@ -30,18 +30,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from _common import parse_bibtex_file, use_utf8_stdout  # noqa: E402
+from _common import parse_bibtex_file, read_text_file, use_utf8_stdout  # noqa: E402
 
 # LaTeX: \cite{a,b}, \citep, \citet, \citeauthor, \parencite, \textcite, starred
 LATEX_CITE = re.compile(
     r"\\(?:no)?(?:paren|text|auto|super|foot|title|author)?cite[a-zA-Z]*\*?"
-    r"\s*(?:\[[^\]]*\]\s*){0,2}\{([^}]*)\}"
+    r"\s*(?:\[[^\]]*\]\s*){0,2}\{([^}]*)\}",
+    re.IGNORECASE,
 )
 # Pandoc / Markdown: [@key], [@key, p. 3], [see @a; @b]
-# The left-context guard rejects an e-mail address (`foo@bar.com`), which would
-# otherwise become a "citation" of `bar.com` and fail the run with a false
-# "no matching entry".
-PANDOC_CITE = re.compile(r"(?<![A-Za-z0-9_.\-])@([A-Za-z0-9_:.\-+/]+[A-Za-z0-9])")
+# The left-context guard rejects an e-mail address (`foo@bar.com`) and escaped `\@`.
+PANDOC_CITE = re.compile(r"(?<![A-Za-z0-9_.\-\\])@([A-Za-z0-9_:.\-+/]+[A-Za-z0-9])")
 # Numeric styles: [?] is unresolved; [3], [3,4], [3-5]
 NUMERIC_CITE = re.compile(r"(?<!\\)\[(\d+(?:\s*[,\u2013\-]\s*\d+)*)\]")
 
@@ -69,7 +68,7 @@ def strip_latex(text: str) -> str:
 
 def iter_blocks(path: Path) -> list[str]:
     """Paragraph-level blocks; a citation is attributed within its paragraph."""
-    raw = path.read_text(encoding="utf-8", errors="replace")
+    raw = read_text_file(str(path))
     # Drop comments and the preamble so @misc{...} patterns are not read as citations.
     if path.suffix.lower() == ".tex":
         raw = re.sub(r"(?<!\\)%.*$", "", raw, flags=re.M)
@@ -80,7 +79,7 @@ def iter_blocks(path: Path) -> list[str]:
     return [b for b in blocks if b.strip()]
 
 
-def collect_citations(blocks: list[str], style: str) -> list[dict]:
+def collect_citations(blocks: list[str], style: str, *, is_tex: bool = False) -> list[dict]:
     """One row per (citation key, citing sentence)."""
     rows: list[dict] = []
     seen: set[tuple[str, str]] = set()
@@ -91,13 +90,21 @@ def collect_citations(blocks: list[str], style: str) -> list[dict]:
             if style in {"auto", "latex"}:
                 for match in LATEX_CITE.finditer(sentence):
                     keys.extend(k.strip() for k in match.group(1).split(",") if k.strip())
-            if style in {"auto", "pandoc"}:
+            if style == "pandoc" or (style == "auto" and not is_tex):
                 keys.extend(PANDOC_CITE.findall(sentence))
             if style == "numeric":
                 for match in NUMERIC_CITE.finditer(sentence):
-                    for part in re.split(r"[,\u2013\-]", match.group(1)):
-                        if part.strip().isdigit():
-                            keys.append(f"#{part.strip()}")
+                    for part in match.group(1).split(","):
+                        part = part.strip()
+                        range_match = re.fullmatch(r"(\d+)\s*[\u2013\-]\s*(\d+)", part)
+                        if range_match:
+                            lo, hi = int(range_match.group(1)), int(range_match.group(2))
+                            if lo <= hi and hi - lo <= 100:
+                                keys.extend(f"#{n}" for n in range(lo, hi + 1))
+                            else:
+                                keys.extend([f"#{lo}", f"#{hi}"])
+                        elif part.isdigit():
+                            keys.append(f"#{part}")
 
             for key in dict.fromkeys(keys):
                 if (key, sentence) in seen:
@@ -155,8 +162,12 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     by_key = {entry["key"]: entry for entry in entries}
-    blocks = iter_blocks(manuscript)
-    rows = collect_citations(blocks, args.style)
+    try:
+        blocks = iter_blocks(manuscript)
+    except (OSError, UnicodeDecodeError) as error:
+        sys.stderr.write(f"error: cannot read {manuscript}: {error}\n")
+        return 1
+    rows = collect_citations(blocks, args.style, is_tex=manuscript.suffix.lower() == ".tex")
 
     cited = {row["key"] for row in rows}
     missing = sorted(k for k in cited if k not in by_key)
@@ -199,6 +210,7 @@ def main(argv: list[str] | None = None) -> int:
                 context = row["context"]
                 if len(context) > MAX_QUOTE:
                     context = context[:MAX_QUOTE] + "..."
+                context = context.replace("|", "\\|")
                 out_lines.append(f"| {index} | `{row['key']}` | {label} | {context} |  |")
             out_lines.append("")
         if uncited:

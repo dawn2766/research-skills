@@ -23,7 +23,7 @@ from _common import (  # noqa: E402
     protect_title,
     render_entry,
 )
-from _io_common import write_utf8  # noqa: E402
+from _io_common import collapse_ws, write_utf8  # noqa: E402
 
 class MetadataExtractor:
     """Extract metadata from various sources and generate BibTeX."""
@@ -281,6 +281,9 @@ class MetadataExtractor:
             response = self.session.get(url, params=params, timeout=15)
             
             if response.status_code == 200:
+                if response.text.strip().startswith('Rate exceeded'):
+                    print(f'Error: arXiv rate limit exceeded for ID: {arxiv_id}', file=sys.stderr)
+                    return None
                 # Parse Atom XML
                 root = ET.fromstring(response.content)
                 ns = {'atom': 'http://www.w3.org/2005/Atom', 'arxiv': 'http://arxiv.org/schemas/atom'}
@@ -323,13 +326,13 @@ class MetadataExtractor:
                     'type': 'arxiv',
                     'entry_type': 'article' if journal else 'misc',
                     'arxiv_id': arxiv_id,
-                    'title': entry.findtext('atom:title', '', ns).strip().replace('\n', ' '),
+                    'title': collapse_ws(entry.findtext('atom:title', '', ns)),
                     'authors': ' and '.join(authors),
                     'year': year,
                     'doi': doi,
                     'journal': journal,
                     'journal_ref': journal_ref,
-                    'abstract': entry.findtext('atom:summary', '', ns).strip().replace('\n', ' '),
+                    'abstract': collapse_ws(entry.findtext('atom:summary', '', ns)),
                     'url': f'https://arxiv.org/abs/{arxiv_id}'
                 }
 
@@ -632,14 +635,20 @@ class MetadataExtractor:
 
 def read_identifiers(filepath: str) -> List[str]:
     """Read newline identifiers or the JSON results emitted by search scripts."""
-    with open(filepath, encoding='utf-8') as handle:
+    with open(filepath, encoding='utf-8-sig') as handle:
         content = handle.read()
     if not content.lstrip().startswith(('{', '[')):
         return [line.strip() for line in content.splitlines() if line.strip()]
     payload = json.loads(content)
-    rows = payload.get('results', payload.get('entries')) if isinstance(payload, dict) else payload
+    if isinstance(payload, dict):
+        rows = next(
+            (payload[k] for k in ('results', 'entries', 'records', 'works') if k in payload),
+            None,
+        )
+    else:
+        rows = payload
     if not isinstance(rows, list):
-        raise ValueError('JSON input must be an array or contain results/entries array')
+        raise ValueError('JSON input must be an array or contain results/entries/records/works array')
     identifiers = []
     for index, row in enumerate(rows, start=1):
         if isinstance(row, str):
@@ -725,7 +734,7 @@ def main():
         output = json.dumps({
             'count': len(records),
             'entries': records
-        }, indent=2)
+        }, indent=2, ensure_ascii=False)
     
     # Write output
     if args.output:

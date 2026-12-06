@@ -102,7 +102,7 @@ At most three exploratory branches may be `open` at once; a fourth is rejectedâ€
 | Skill | Role | Stages |
 | --- | --- | --- |
 | **`research-pipeline`** | Ledger, stage gates, autonomy contract, orchestration | All (entry point) |
-| **`research-core`** | 4-tier evidence model, scope authorization, routing table, CCF venue map | Global contract |
+| **`research-core`** | 4-tier evidence model, scope authorization, routing table, CCF venue map | Global contract, claim |
 | `research-ideation` | Judge whether an idea is worth pursuing and sharpen it into a testable claim | question, hypothesis |
 | `research-search` | OpenAlex/arXiv/Crossref/S2 retrieval and verification with provenance | prior_art, gap |
 | `research-experiments` | Design comparisons, preregister, run, interpret; protect comparability | design, pilot, run, analysis |
@@ -153,7 +153,13 @@ Full walkthrough: [`docs/WALKTHROUGH.md`](docs/WALKTHROUGH.md)
 
 ## Installation
 
-### Script Install (Recommended)
+### Install via `skills` CLI
+
+```bash
+npx skills add dawn2766/research-skills -g -y
+```
+
+### Script Install (From Local Clone)
 
 ```bash
 python scripts/install.py                       # Copy to ~/.agents/skills

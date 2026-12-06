@@ -221,5 +221,147 @@ class TestMissingInputFile(unittest.TestCase):
                     self.assertNotIn("Traceback", result.stderr)
 
 
+class TestFormatBibtexRegressions(unittest.TestCase):
+    def test_rekey_and_deduplicate_collapses_cross_source_duplicates(self):
+        bib_text = (
+            "@article{src1,\n  author = {Smith, Alice},\n  title = {Neural Scaling},\n  year = {2023}\n}\n\n"
+            "@article{src2,\n  author = {Smith, Alice},\n  title = {Neural Scaling},\n  year = {2023}\n}\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "refs.bib"
+            path.write_text(bib_text, encoding="utf-8")
+            result = run("format_bibtex.py", str(path), "--rekey", "--deduplicate")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count("@article{"), 1)
+        self.assertIn("@article{Smith2023Neural,", result.stdout)
+
+    def test_rekey_suffix_safe_past_z(self):
+        sys.path.insert(0, str(SCRIPTS))
+        from format_bibtex import BibTeXFormatter
+
+        entries = [
+            {"type": "article", "key": f"k{i}", "fields": {"author": "Smith, A", "year": "2024", "title": "Same"}}
+            for i in range(28)
+        ]
+        rekeyed = BibTeXFormatter().rekey_entries(entries)
+        keys = [e["key"] for e in rekeyed]
+        self.assertEqual(len(set(keys)), 28)
+        self.assertEqual(keys[0], "Smith2024Same")
+        self.assertEqual(keys[1], "Smith2024Sameb")
+        self.assertEqual(keys[25], "Smith2024Samez")
+        self.assertEqual(keys[26], "Smith2024Same27")
+        self.assertTrue(all(k.isalnum() for k in keys))
+
+    def test_deduplicate_key_collision_does_not_poison_seen_dois(self):
+        sys.path.insert(0, str(SCRIPTS))
+        from format_bibtex import BibTeXFormatter
+
+        entries = [
+            {"type": "article", "key": "DupKey", "fields": {"doi": "10.1000/a"}},
+            {"type": "article", "key": "DupKey", "fields": {"doi": "10.1000/b"}},
+            {"type": "article", "key": "OtherKey", "fields": {"doi": "10.1000/b"}},
+        ]
+        unique = BibTeXFormatter().deduplicate_entries(entries)
+        self.assertEqual([e["key"] for e in unique], ["DupKey", "OtherKey"])
+
+    def test_case_insensitive_doi_prefix_stripping(self):
+        bib_text = (
+            "@article{A,\n  author = {Alpha, A},\n  title = {T},\n  year = {2020},\n"
+            "  doi = {HTTPS://DX.DOI.ORG/10.1000/abc}\n}\n\n"
+            "@article{B,\n  author = {Beta, B},\n  title = {U},\n  year = {2021},\n"
+            "  doi = {DOI: 10.1000/def}\n}\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "refs.bib"
+            path.write_text(bib_text, encoding="utf-8")
+            result = run("format_bibtex.py", str(path))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("doi           = {10.1000/abc}", result.stdout)
+        self.assertIn("doi           = {10.1000/def}", result.stdout)
+
+
+class TestValidateCitationsRegressions(unittest.TestCase):
+    def test_latex_optional_args_biblatex_comments_and_no_pandoc_in_tex(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bib = Path(tmp) / "refs.bib"
+            bib.write_text(REFS_BIB, encoding="utf-8")
+            tex = Path(tmp) / "paper.tex"
+            tex.write_text(
+                "\\Citep[p. 5]{A2020} and \\parencite[see][ch. 2]{B2021} and \\textcite{C2022}.\n"
+                "% \\cite{CommentedOut2099}\n"
+                "\\makeatletter \\@internalmacro\n",
+                encoding="utf-8",
+            )
+            result = run("validate_citations.py", str(bib), "--manuscript", str(tex))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Actual unique citations in manuscript: 3", result.stdout)
+        self.assertIn("Missing/unresolved: 0", result.stdout)
+        self.assertIn("Unused in bib file: 0", result.stdout)
+
+    def test_case_insensitive_duplicate_doi_exits_nonzero(self):
+        bib_text = (
+            "@article{A2020,\n  author = {Alpha, A},\n  title = {Paper A},\n  journal = {J},\n"
+            "  year = {2020},\n  doi = {10.1000/ABC}\n}\n\n"
+            "@article{B2020,\n  author = {Alpha, A},\n  title = {Paper B},\n  journal = {J},\n"
+            "  year = {2020},\n  doi = {10.1000/abc}\n}\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            bib = Path(tmp) / "dup.bib"
+            bib.write_text(bib_text, encoding="utf-8")
+            result = run("validate_citations.py", str(bib))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Duplicates: 1", result.stdout)
+        self.assertIn("Duplicate DOI 10.1000/abc", result.stdout)
+
+
+class TestAuditCitationSupportRegressions(unittest.TestCase):
+    def test_numeric_ranges_expand_and_pipe_is_escaped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bib = Path(tmp) / "refs.bib"
+            bib.write_text(REFS_BIB, encoding="utf-8")
+            md = Path(tmp) / "paper.md"
+            md.write_text("Compare A | B across [3-5] and [7\u20138].\n", encoding="utf-8")
+            result = run("audit_citation_support.py", str(md), str(bib), "--style", "numeric")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for num in ("#3", "#4", "#5", "#7", "#8"):
+            self.assertIn(f"`{num}`", result.stdout)
+        self.assertIn(r"A \| B", result.stdout)
+
+    def test_gbk_tex_and_skip_pandoc_on_tex(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bib = Path(tmp) / "refs.bib"
+            bib.write_text(REFS_BIB, encoding="utf-8")
+            tex = Path(tmp) / "paper.tex"
+            tex.write_bytes(
+                "我们引用 \\cite{A2020}。\\makeatletter \\@foo @notacite\n".encode("gbk")
+            )
+            result = run("audit_citation_support.py", str(tex), str(bib))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("`A2020`", result.stdout)
+        self.assertIn("Citation instances: 1", result.stdout)
+        self.assertNotIn("`notacite`", result.stdout)
+
+
+class TestDoiToBibtexRegressions(unittest.TestCase):
+    def test_utf8_fallback_when_charset_absent(self):
+        sys.path.insert(0, str(SCRIPTS))
+        from unittest.mock import MagicMock
+        from doi_to_bibtex import DOIConverter
+
+        converter = DOIConverter()
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.headers = {"Content-Type": "application/x-bibtex"}
+        resp.content = (
+            '@article{m2020, author = {M\u00fcller, Hans}, title = {Test}, year = {2020}}'
+        ).encode("utf-8")
+        resp.text = resp.content.decode("latin-1")  # Simulates requests' ISO-8859-1 default
+        converter.session.get = MagicMock(return_value=resp)
+
+        out = converter.doi_to_bibtex("10.1000/xyz")
+        self.assertIsNotNone(out)
+        self.assertIn("M\u00fcller, Hans", out)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

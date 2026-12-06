@@ -10,10 +10,13 @@ import argparse
 import time
 import json
 import re
+from pathlib import Path
 from typing import Optional, List
 from urllib.parse import quote, unquote
 
-from _common import citation_key, parse_bibtex, render_entry
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from _common import citation_key, parse_bibtex, read_text_file, render_entry  # noqa: E402
 
 class DOIConverter:
     """Convert DOIs to BibTeX through their registration agency."""
@@ -51,7 +54,11 @@ class DOIConverter:
             response = self.session.get(url, headers=headers, timeout=15)
             
             if response.status_code == 200:
-                bibtex = response.text.strip()
+                content_type = response.headers.get('Content-Type', '')
+                if 'charset=' in content_type.lower():
+                    bibtex = response.text.strip()
+                else:
+                    bibtex = response.content.decode('utf-8', errors='replace').strip()
                 entries = parse_bibtex(bibtex)
                 if len(entries) != 1:
                     print(f'Error: DOI service returned no single BibTeX entry for {doi}', file=sys.stderr)
@@ -149,9 +156,8 @@ def main():
     
     if args.input:
         try:
-            with open(args.input, 'r', encoding='utf-8') as f:
-                file_dois = [line.strip() for line in f if line.strip()]
-                dois.extend(file_dois)
+            file_dois = [line.strip() for line in read_text_file(args.input).splitlines() if line.strip()]
+            dois.extend(file_dois)
         except FileNotFoundError:
             print(f'Error: Input file not found: {args.input}', file=sys.stderr)
             sys.exit(1)

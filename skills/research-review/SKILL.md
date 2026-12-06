@@ -88,3 +88,11 @@ Severity follows the evidence: do not soften a finding to be agreeable, do not r
 ## 7. Version Comparison
 
 When comparing revisions, review the delta: which prior findings were resolved, which were not, and whether the new text introduced new problems. Do not re-review from scratch, and do not credit a fix that only restates the claim.
+
+## Boundaries
+
+- Rewriting or polishing manuscript prose → `research-writing`.
+- Judging an idea before the work exists → `research-ideation`.
+- Drafting responses to reviewers or a revision plan → `research-rebuttal`.
+- Finding missing prior art or recent competitors → `research-search`.
+- Checking formatting, page limits, anonymity, or venue rules → `venue-compliance`.

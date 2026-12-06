@@ -62,8 +62,8 @@ intake → question → prior_art → gap → hypothesis → design → pilot �
 | run | a full run reproducible from the ledger | `research-experiments` |
 | analysis | a claim carrying evidence | `research-experiments` |
 | claim | asserted claims adjudicated | `research-core` |
-| write | a draft artifact | `research-writing`, `paper-figures` |
-| red_team | no unresolved blocking finding | `research-review` |
+| write | a draft artifact | `research-writing`, `paper-figures`, `research-literature`, `research-rebuttal` |
+| red_team | no unresolved blocking finding | `research-review`, `research-rebuttal` |
 | submit | venue pinned, checklist passing | `venue-compliance` |
 
 **Stages are skipped, not reordered.** Not every project needs a pilot or a `.bib`. Skipping forward requires `--force`, which records the transition as unverified with the stages it passed over — acceptable when you say why, never silent. Doing a later stage's work inside an earlier one is the same defect: it is how an untested claim reaches a draft.

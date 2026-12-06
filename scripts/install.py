@@ -61,6 +61,12 @@ def discover() -> list[Path]:
     return found
 
 
+def _unquote(val: str) -> str:
+    if len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
+        return val[1:-1]
+    return val
+
+
 def check_frontmatter(skill: Path, desc_cap: int = 500) -> str | None:
     """Return an error string when the skill will not load cleanly.
 
@@ -73,18 +79,35 @@ def check_frontmatter(skill: Path, desc_cap: int = 500) -> str | None:
     raw = (skill / "SKILL.md").read_bytes()
     if raw.startswith(b"\xef\xbb\xbf"):
         return "file starts with a UTF-8 BOM; strip it (frontmatter must begin at byte 0)"
-    text = raw.decode("utf-8")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        return f"not valid UTF-8: {exc}"
     if not text.startswith("---"):
         return "missing YAML frontmatter"
     end = text.find("\n---", 3)
     if end < 0:
         return "unterminated frontmatter"
-    block = text[3:end]
-    fields = {}
-    for line in block.splitlines():
+    lines = text[3:end].splitlines()
+    fields: dict[str, str] = {}
+    i = 0
+    while i < len(lines):
+        line = lines[i]
         if ":" in line and not line.startswith((" ", "\t")):
-            key, _, value = line.partition(":")
-            fields[key.strip()] = value.strip().strip('"').strip("'")
+            key, _, rest = line.partition(":")
+            k = key.strip()
+            v = rest.strip()
+            if v in (">", "|", ">-", "|-", ">+", "|+"):
+                buf: list[str] = []
+                i += 1
+                while i < len(lines) and (lines[i].startswith((" ", "\t")) or not lines[i].strip()):
+                    buf.append(lines[i].strip())
+                    i += 1
+                sep = "\n" if v.startswith("|") else " "
+                fields[k] = sep.join(s for s in buf if s)
+                continue
+            fields[k] = _unquote(v)
+        i += 1
     if not fields.get("name"):
         return "frontmatter has no name"
     if fields["name"] != skill.name:
@@ -98,13 +121,17 @@ def check_frontmatter(skill: Path, desc_cap: int = 500) -> str | None:
     return None
 
 
-def strip_bom(path: Path) -> bool:
-    """Rewrite a UTF-8-SIG text file as plain UTF-8. Returns True if changed."""
-    raw = path.read_bytes()
-    if not raw.startswith(b"\xef\xbb\xbf"):
-        return False
-    path.write_bytes(raw[3:])
-    return True
+def check_manifest(manifest: dict, skills: list[Path]) -> list[str]:
+    in_manifest = {s["name"] for s in manifest.get("skills", [])}
+    on_disk = {p.name for p in skills}
+    errs: list[str] = []
+    missing_in_manifest = sorted(on_disk - in_manifest)
+    missing_on_disk = sorted(in_manifest - on_disk)
+    if missing_in_manifest:
+        errs.append(f"manifest.json missing skill(s): {', '.join(missing_in_manifest)}")
+    if missing_on_disk:
+        errs.append(f"manifest.json lists missing skill dir(s): {', '.join(missing_on_disk)}")
+    return errs
 
 
 def install_skill(skill: Path, dest: Path, link: bool, force: bool) -> str:
@@ -166,9 +193,9 @@ def main(argv=None) -> int:
 
     manifest = load_manifest()
     skills = discover()
-    dest = Path(args.dest).expanduser().resolve() if args.dest else default_dest()
+    dest = (Path(args.dest).expanduser() if args.dest else default_dest()).resolve()
 
-    problems = []
+    problems = check_manifest(manifest, skills)
     for skill in skills:
         err = check_frontmatter(skill, args.desc_cap)
         if err:
@@ -202,20 +229,26 @@ def main(argv=None) -> int:
         return 1
 
     dest.mkdir(parents=True, exist_ok=True)
-    results, failed = [], 0
+    ok_count, failed = 0, 0
     for skill in skills:
         try:
             line = install_skill(skill, dest, args.link, args.force)
+            ok_count += 1
         except OSError as exc:
-            line = f"FAILED: {skill.name}: {exc}"
             failed += 1
+            if args.link and getattr(exc, "winerror", None) == 1314:
+                sys.stderr.write(
+                    "error: symlinks on Windows require privileges "
+                    "(enable Developer Mode, run elevated, or omit --link to copy)\n"
+                )
+                break
+            line = f"FAILED: {skill.name}: {exc}"
         print(line)
-        results.append(line)
 
-    print(f"\n{len(skills) - failed}/{len(skills)} skills at {dest}")
+    print(f"\n{ok_count}/{len(skills)} skills at {dest}")
     if failed:
         return 1
-    if dest == default_dest():
+    if dest == default_dest().resolve():
         print("restart the agent session (or wait for the skill watcher) to load them")
     else:
         print(f"make sure the agent scans this root: {dest}")

@@ -272,7 +272,7 @@ class CitationValidator:
         # Check for duplicate DOIs
         doi_map = defaultdict(list)
         for entry in entries:
-            doi = entry['fields'].get('doi', '').strip()
+            doi = entry['fields'].get('doi', '').strip().lower()
             if doi:
                 doi_map[doi].append(entry['key'])
         
@@ -340,25 +340,32 @@ class CitationValidator:
             print(f'Error reading manuscript file {filepath}: {e}', file=sys.stderr)
             return None
         
+        is_tex = Path(filepath).suffix.lower() == '.tex'
+        if is_tex:
+            content = re.sub(r'(?<!\\)%.*$', '', content, flags=re.M)
+
         cited_keys = set()
-        
-        # 1. LaTeX citations: \cite{key1, key2}, \citep{key}, \citet{key}, etc.
-        latex_matches = re.findall(r'\\cite[a-z]*\*?\{([^}]+)\}', content)
+
+        # 1. LaTeX / BibLaTeX citations with optional arguments and capitalized variants.
+        latex_matches = re.findall(
+            r'\\(?:no)?(?:paren|text|auto|super|foot|title|author|smart|full)?cite[a-zA-Z]*\*?'
+            r'\s*(?:\[[^\]]*\]\s*){0,2}\{([^}]+)\}',
+            content,
+            flags=re.IGNORECASE,
+        )
         for match in latex_matches:
-            keys = [k.strip() for k in match.split(',')]
-            for key in keys:
+            for key in match.split(','):
+                key = key.strip()
                 if key:
                     cited_keys.add(key)
-                    
-        # 2. Markdown / Pandoc citations: @key or [@key1; @key2]
-        # Match @ followed by valid citation key chars (alphanumeric, -, _, :, .)
-        # Avoid email addresses, twitter handles, etc. by requiring that @ is not preceded by alphanumeric/dot/dash/underscore
-        md_matches = re.findall(r'(?<![a-zA-Z0-9_.-])@([a-zA-Z0-9_\-:]+)', content)
-        for key in md_matches:
-            # Exclude common false positives
-            if key and not key.isdigit():
-                cited_keys.add(key)
-                
+
+        # 2. Markdown / Pandoc citations: @key or [@key1; @key2] (skipped on .tex files).
+        if not is_tex:
+            md_matches = re.findall(r'(?<![a-zA-Z0-9_.\\-])@([a-zA-Z0-9_\-:]+)', content)
+            for key in md_matches:
+                if key and not key.isdigit():
+                    cited_keys.add(key)
+
         return list(cited_keys)
 
     def validate_file(self, filepath: str, check_dois: bool = False, min_count: Optional[int] = None, venue: Optional[str] = None, manuscript_filepath: Optional[str] = None) -> Dict:
@@ -699,7 +706,7 @@ def main():
                 print(f'  Severity: {error["severity"]}')
     
     # Print warnings
-    if report['warnings'] and (args.verbose or report.get('venue_standard_checked') or report.get('min_count_checked') is not None or m_res.get('checked')):
+    if report['warnings'] and (args.verbose or args.check_dois or report.get('venue_standard_checked') or report.get('min_count_checked') is not None or m_res.get('checked')):
         print('\n' + '-'*60)
         print('WARNINGS (should fix):')
         print('-'*60)
@@ -720,8 +727,11 @@ def main():
             json.dump(report, f, indent=2)
         print(f'\nDetailed report saved to: {args.report}')
     
-    # Exit with error code if there are high-severity errors
-    has_high_errors = any(e.get('severity') == 'high' for e in report['errors'])
+    # Exit with error code if there are high-severity errors or duplicates
+    has_high_errors = any(
+        item.get('severity') == 'high'
+        for item in (*report['errors'], *report['duplicates'])
+    )
     if has_high_errors:
         sys.exit(1)
 

@@ -233,13 +233,14 @@ venue-compliance/assets/templates/
 
 ### CVPR / ICCV 2026
 ```latex
-\documentclass{cvpr}
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[review]{cvpr} % Use \usepackage{cvpr} for camera-ready
 ```
 
 ### ECCV 2026
 ```latex
-\documentclass{eccv}
-\usepackage[year=2026]{eccv}
+\documentclass[runningheads]{llncs}
+\usepackage[review,year=2026,ID=*****]{eccv} % Use \usepackage{eccv} for camera-ready
 ```
 
 ### IJCAI 2026

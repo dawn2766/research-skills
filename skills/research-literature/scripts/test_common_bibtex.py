@@ -23,9 +23,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _common import (  # noqa: E402
+    format_pages,
     parse_bibtex,
     parse_bibtex_document,
     parse_bibtex_file,
+    protect_title,
     render_entry,
 )
 
@@ -155,6 +157,32 @@ class TestDocumentBlocks(unittest.TestCase):
         self.assertEqual(len(entries), 3)
         self.assertEqual(preserved, [])
         self.assertEqual(dropped, [])
+
+
+class TestHelpersAndQuotedFields(unittest.TestCase):
+    def test_quoted_field_with_braced_and_escaped_quotes(self):
+        text = (
+            '@article{M2020,\n'
+            '  author = "M{\\"u}ller, Hans",\n'
+            '  title = "A {\"quoted\"} and \\"escaped\\" Title",\n'
+            '  year = "2020"\n'
+            '}\n'
+        )
+        entry = parse_bibtex(text)[0]
+        self.assertEqual(entry["fields"]["author"], r'M{\"u}ller, Hans')
+        self.assertEqual(entry["fields"]["title"], r'A {"quoted"} and \"escaped\" Title')
+        self.assertEqual(entry["fields"]["year"], "2020")
+
+    def test_protect_title_idempotent_and_preserves_latex_commands(self):
+        raw = "Deep {BERT} and \\LaTeX for GPT and ResNet"
+        once = protect_title(raw)
+        self.assertEqual(once, "Deep {BERT} and \\LaTeX for {GPT} and {ResNet}")
+        self.assertEqual(protect_title(once), once)
+
+    def test_format_pages_expands_normal_and_guards_inverted_range(self):
+        self.assertEqual(format_pages("pp. 1234-5"), "1234\u20131235")
+        self.assertEqual(format_pages("129-5"), "129\u20135")
+        self.assertEqual(format_pages("100--120"), "100\u2013120")
 
 
 if __name__ == "__main__":

@@ -102,7 +102,7 @@ python -X utf8 skills/research-pipeline/scripts/research_state.py prereg add my-
 | 技能 | 职责 | 负责阶段 |
 | --- | --- | --- |
 | **`research-pipeline`** | 账本、阶段门、自主性契约、编排 | 全部（入口） |
-| **`research-core`** | 证据四级制、范围授权、路由表、CCF venue map | 全局契约 |
+| **`research-core`** | 证据四级制、范围授权、路由表、CCF venue map | 全局契约, claim |
 | `research-ideation` | 判断 idea 值不值得做，把它磨成可检验的 claim | question, hypothesis |
 | `research-search` | OpenAlex/arXiv/Crossref/S2 检索与验证，记录 provenance | prior_art, gap |
 | `research-experiments` | 设计对照、预注册、跑、解读；守住可比性 | design, pilot, run, analysis |
@@ -153,7 +153,13 @@ review / venue / checklist  评审轮次与投稿检查
 
 ## 安装
 
-### 脚本安装（推荐）
+### 通过 `skills` CLI 安装
+
+```bash
+npx skills add dawn2766/research-skills -g -y
+```
+
+### 脚本安装（本地仓库）
 
 ```bash
 python scripts/install.py                       # 复制到 ~/.agents/skills

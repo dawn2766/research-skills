@@ -105,8 +105,9 @@ class TestMasking(unittest.TestCase):
                          codes("% It is important to note that this is a comment\nText."))
 
     def test_percent_value_preserved(self):
-        # A number followed by % must not be treated as a TeX comment.
-        self.assertEqual([], sev("Accuracy rises 12.5\\% under this setting.", "warning"))
+        # Unescaped 12.5% must not mask the rest of the line as a TeX comment.
+        self.assertIn("opening_filler",
+                      codes("Accuracy rises 12.5%, and it is important to note that X holds."))
 
     def test_code_fence_ignored(self):
         text = "```\nIt is important to note that\n```"
@@ -114,6 +115,16 @@ class TestMasking(unittest.TestCase):
 
     def test_citation_key_ignored(self):
         self.assertEqual([], sev("Prior work \\cite{important-note} studies this.", "warning"))
+
+    def test_raw_url_ignored(self):
+        url = "https:" + "//example.org/delve/in-the-realm-of"
+        text = f"See {url} for details."
+        self.assertNotIn("overused_vocabulary", codes(text))
+        self.assertNotIn("opening_filler", codes(text))
+
+    def test_unclosed_curly_quote_does_not_span_lines(self):
+        text = "He wrote \u201cunclosed quote\nIt is important to note that X holds.\u201d"
+        self.assertIn("opening_filler", codes(text))
 
 
 class TestAdvisories(unittest.TestCase):
@@ -130,11 +141,15 @@ class TestAdvisories(unittest.TestCase):
                       codes("We delve into a tapestry of ideas."))
 
     def test_no_duplicate_per_hit_noise(self):
-        # One advisory entry, not one per occurrence.
+        # Warnings are reported per occurrence.
         text = "It is important to note that " * 4 + "done."
         hits = [i for i in check_prose.inspect(text, None)["issues"]
                 if i["code"] == "opening_filler"]
-        self.assertEqual(4, len(hits))  # per-occurrence for warnings is correct
+        self.assertEqual(4, len(hits))
+
+    def test_chinese_semicolon_cluster(self):
+        text = "甲；乙；丙；丁。" + "测试文本" * 50
+        self.assertIn("semicolon_cluster", codes(text))
 
 
 class TestExitAndLimits(unittest.TestCase):
@@ -167,6 +182,26 @@ class TestExitAndLimits(unittest.TestCase):
                            input="The model predicts depth.", text=True,
                            capture_output=True)
         self.assertEqual(0, p.returncode)
+
+    def test_render_line_one(self):
+        out = check_prose.render(check_prose.inspect("It is important to note that X holds.", None))
+        self.assertIn("opening_filler line 1", out)
+
+    def test_render_document_level(self):
+        res = check_prose.inspect("We delve into this problem.", None)
+        self.assertEqual(0, res["issues"][0]["line"])
+        self.assertIn("overused_vocabulary document", check_prose.render(res))
+
+    def test_format_json(self):
+        import json
+        from subprocess import run as run_cmd
+        script = Path(__file__).with_name("check_prose.py")
+        p = run_cmd([sys.executable, str(script), "-", "--format", "json"],
+                    input="需要强调的是，方法有效。", text=True, encoding="utf-8",
+                    capture_output=True)
+        self.assertEqual(0, p.returncode)
+        data = json.loads(p.stdout)
+        self.assertEqual(["opening_filler"], [i["code"] for i in data["issues"]])
 
 
 def json_str(obj):

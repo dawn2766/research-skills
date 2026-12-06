@@ -21,8 +21,7 @@ MAX_OPEN = MAX_OPEN_BRANCHES
 
 def run(project, *args, expect=0):
     proc = subprocess.run(
-        [sys.executable, "-X", "utf8", str(STATE), *args, str(project) if args and not str(args[0]).startswith("-") else None]
-        if False else [sys.executable, "-X", "utf8", str(STATE), *args],
+        [sys.executable, "-X", "utf8", str(STATE), *args],
         capture_output=True, text=True, encoding="utf-8")
     if expect is not None and proc.returncode != expect:
         raise AssertionError(
@@ -65,9 +64,11 @@ class TestInitAndAdvance(Base):
         self.assertIn("already exists", proc.stderr)
 
     def test_question_gate_blocks_without_falsifier(self):
-        proc = run(self.p, "advance", str(self.p), "--to", "question", expect=1)
+        run(self.p, "set-question", str(self.p), "--text", "does x raise y", "--scope", "vision")
+        run(self.p, "advance", str(self.p), "--to", "question")
+        proc = run(self.p, "advance", str(self.p), "--to", "prior_art", expect=1)
         self.assertIn("falsifier", proc.stdout.lower())
-        self.assertEqual(self.state()["stage"], "intake")
+        self.assertEqual(self.state()["stage"], "question")
 
     def test_question_gate_passes(self):
         self.q()
@@ -363,9 +364,10 @@ class TestDigestAndNext(Base):
 
 class TestRobustness(Base):
     def test_missing_ledger_is_usage_error(self):
-        empty = Path(tempfile.mkdtemp())
-        proc = run(empty, "show", str(empty), expect=2)
-        self.assertIn("not found", proc.stderr)
+        with tempfile.TemporaryDirectory() as tmp:
+            empty = Path(tmp)
+            proc = run(empty, "show", str(empty), expect=2)
+            self.assertIn("not found", proc.stderr)
 
     def test_corrupt_ledger_reports_clearly(self):
         (self.p / "research.json").write_text("{not json", encoding="utf-8")
@@ -378,9 +380,109 @@ class TestRobustness(Base):
         self.assertEqual(leftovers, [])
 
     def test_cjk_survives_roundtrip(self):
-        run(self.p, "claim", "add", str(self.p), "--id", "C1", "--text", "涓枃涓诲紶锛歑 鎻愬崌 Y")
+        run(self.p, "claim", "add", str(self.p), "--id", "C1", "--text", "中文主张：X 提升 Y")
         state = self.state()
-        self.assertEqual(state["claims"][0]["text"], "涓枃涓诲紶锛歑 鎻愬崌 Y")
+        self.assertEqual(state["claims"][0]["text"], "中文主张：X 提升 Y")
+
+
+class TestAuditRegressions(Base):
+    def test_prior_count_output(self):
+        p = str(self.p)
+        p1 = run(p, "prior", p, "--work", "A", "--relation", "closest", "--locator", "10.1/a")
+        self.assertIn("(1 total)", p1.stdout)
+        p2 = run(p, "prior", p, "--work", "B", "--relation", "background", "--locator", "10.1/b")
+        self.assertIn("(2 total)", p2.stdout)
+
+    def test_set_question_and_gap_merge_optional_text(self):
+        p = str(self.p)
+        run(p, "set-question", p, "--scope", "vision", expect=2)
+        run(p, "set-question", p, "--text", "does x raise y", "--falsifier", "y flat under control")
+        run(p, "set-question", p, "--scope", "vision 2026")
+        q = self.state()["question"]
+        self.assertEqual(q["text"], "does x raise y")
+        self.assertEqual(q["falsifier"], "y flat under control")
+        self.assertEqual(q["scope"], "vision 2026")
+
+        run(p, "gap", p, "--status", "verified", "--basis", "10.1/a", expect=2)
+        run(p, "gap", p, "--text", "no matched protocol", "--status", "assumed")
+        run(p, "gap", p, "--status", "verified", "--basis", "10.1/a")
+        gap = self.state()["gap"]
+        self.assertEqual(gap["text"], "no matched protocol")
+        self.assertEqual(gap["status"], "verified")
+        self.assertEqual(gap["basis"], "10.1/a")
+
+    def test_needs_evidence_and_claim_tested_existing_evidence(self):
+        p = str(self.p)
+        run(p, "claim", "add", p, "--id", "C1", "--text", "x raises y")
+        run(p, "claim", "set", p, "--id", "C1", "--evidence", "runs/r1.md:1")
+        run(p, "claim", "set", p, "--id", "C1", "--status", "tested")
+        self.assertEqual(self.state()["claims"][0]["status"], "tested")
+
+        for status in ("inconclusive", "retired"):
+            state = self.state()
+            state["claims"][0]["status"] = status
+            state["claims"][0]["evidence"] = []
+            (self.p / "research.json").write_text(json.dumps(state), encoding="utf-8")
+            proc = run(p, "check", p)
+            self.assertIn(f"C1 is {status} with no evidence locator", proc.stdout)
+
+    def test_branch_validation_and_reopen_cap(self):
+        p = str(self.p)
+        run(p, "branch", "add", p, "--kill-criteria", "k", expect=2)
+        for idx in range(MAX_OPEN):
+            run(p, "branch", "add", p, "--question", f"q{idx}", "--kill-criteria", "k")
+        run(p, "branch", "set", p, "--state", "killed", expect=2)
+        run(p, "branch", "set", p, "--id", "B1", expect=2)
+        run(p, "branch", "set", p, "--id", "B1", "--state", "killed")
+        self.assertIn("closed_at", self.state()["branches"][0])
+        run(p, "branch", "add", p, "--question", "q3", "--kill-criteria", "k")
+        run(p, "branch", "set", p, "--id", "B1", "--state", "open", expect=2)
+        run(p, "branch", "set", p, "--id", "B2", "--state", "killed")
+        run(p, "branch", "set", p, "--id", "B1", "--state", "open")
+        self.assertNotIn("closed_at", self.state()["branches"][0])
+
+    def test_prereg_compare_validation(self):
+        p = str(self.p)
+        run(p, "prereg", "add", p, "--id", "P1", "--prediction", "p", "--decision-rule", "d")
+        run(p, "prereg", "compare", p, "--id", "P1", "--matched", "yes", expect=2)
+        run(p, "prereg", "compare", p, "--id", "P1", "--observed", "+5%", expect=2)
+        self.assertIsNone(self.state()["prereg"][0]["observed"])
+
+    def test_next_advances_on_advisory_and_gap_no_duplicate_warning(self):
+        p = str(self.p)
+        run(p, "set-question", p, "--text", "q", "--falsifier", "y is flat under control", "--scope", "s")
+        run(p, "advance", p, "--to", "question")
+        run(p, "advance", p, "--to", "prior_art")
+        run(p, "prior", p, "--work", "A", "--relation", "closest", "--locator", "10.1/a")
+        run(p, "prior", p, "--work", "B", "--relation", "background", "--locator", "10.1/b")
+        run(p, "advance", p, "--to", "gap")
+        run(p, "gap", p, "--text", "assumed gap", "--status", "assumed")
+        gate = json.loads(run(p, "gate", p, "--json").stdout)
+        self.assertEqual(gate["advisory"], 1)
+        proc = run(p, "next", p)
+        self.assertIn("advisory warnings", proc.stdout)
+        self.assertIn("advance with: advance DIR --to hypothesis", proc.stdout)
+
+    def test_gate_stage_choices_and_scope_disclaimer_and_skipped_check(self):
+        p = str(self.p)
+        run(p, "gate", p, "--stage", "bogus", expect=2)
+        self.q()
+        run(p, "advance", p, "--to", "design", "--force")
+        proc = run(p, "check", p)
+        self.assertIn("skipped", proc.stdout)
+        self.assertIn("scientific soundness is not checked", proc.stdout)
+        digest = (self.p / "STATE.md").read_text(encoding="utf-8")
+        self.assertIn("scientific soundness is not checked", digest)
+
+    def test_state_md_escapes_pipes_and_newlines_and_review_validation(self):
+        p = str(self.p)
+        run(p, "claim", "add", p, "--id", "C1", "--text", "line1\nline2 | pipe")
+        digest = (self.p / "STATE.md").read_text(encoding="utf-8")
+        self.assertIn("line1 line2 \\| pipe", digest)
+        run(p, "review", p, "--round", "1", "--blocking", "-1", expect=2)
+        run(p, "review", p, "--round", "1", "--blocking", "2", "--major", "1")
+        run(p, "review", p, "--action", "resolve", "--blocking", "2")
+        self.assertEqual(self.state()["reviews"][0]["blocking_resolved"], 2)
 
 
 if __name__ == "__main__":

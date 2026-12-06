@@ -28,7 +28,7 @@ Then pick the mode:
 - **Whole manuscript** — follow §4.
 - **Compress / page fit** — follow §5.
 - **Translate** — follow §6.
-- **Slides from a paper** — this skill writes the beats and the words on each slide (see `references/section-guide.md` § Cover Letter, Slides, Poster Text). Assembling the deck file is a layout task outside this family; figure placement is covered by `paper-figures`.
+- **Slides from a paper** — this skill writes the beats and the words on each slide (see `references/section-guide.md` § Slides). Assembling the deck file is a layout task outside this family; figure placement is covered by `paper-figures`.
 
 Naming a venue does not impose a page limit. Read §5 only when fitting is requested.
 
@@ -50,7 +50,7 @@ Then mark every fact's stage per `research-core` §1. Discrepancies between docu
 
 Write from the science. Each paragraph carries one point, and its sentences are connected by the actual reason, consequence, evidence, or contrast between them.
 
-Full sentence rules, repair table, and what not to "fix": `prose-rules.md` in the `research-core` skill directory — that is the base directory the `skill` tool reported when `research-core` loaded, not a path under this skill.
+Full sentence rules, repair table, and what not to "fix": `references/prose-rules.md` in the `research-core` skill directory (not under this skill).
 
 Section roles, length heuristics, and per-section checklists: `references/section-guide.md`.
 

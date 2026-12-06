@@ -118,9 +118,11 @@ def format_pages(pages: Optional[str]) -> str:
     m = re.fullmatch(r"(\d+)\u2013(\d+)", p)
     if m:
         start, end = m.group(1), m.group(2)
-        if len(end) < len(start) and end.startswith("") and len(start) > len(end):
-            # 1234-5 -> 1234-1235
-            end = start[: len(start) - len(end)] + end
+        if len(end) < len(start):
+            candidate = start[: len(start) - len(end)] + end
+            if int(candidate) >= int(start):
+                # 1234-5 -> 1234-1235; leave inverted ranges untouched.
+                end = candidate
         p = f"{start}\u2013{end}"
     return p
 
@@ -128,7 +130,7 @@ def format_pages(pages: Optional[str]) -> str:
 # Words whose capitalisation must survive BibTeX even in braces.
 _PROTECT = {
     "transformer", "transformers", "bert", "gpt", "llm", "llms", "cnn", "rnn",
-    "gan", "gans", "vae", "vae", "rgb", "gpu", "gpus", "cpu", "cpus", "nerf",
+    "gan", "gans", "vae", "rgb", "gpu", "gpus", "cpu", "cpus", "nerf",
     "rag", "clip", "vit", "lora", "moe", "nlp", "cv", "ml", "ai",
 }
 
@@ -140,14 +142,14 @@ def protect_title(title: str) -> str:
 
     def wrap(match: re.Match) -> str:
         word = match.group(0)
-        if word.startswith("{") and word.endswith("}"):
+        if word.startswith("{") or word.startswith("\\"):
             return word
         if len(word) >= 2 and (word.isupper() or word.lower() in _PROTECT
                               or re.search(r"[a-z][A-Z]", word)):
             return "{" + word + "}"
         return word
 
-    return re.sub(r"[A-Za-z][A-Za-z0-9\-]*", wrap, title)
+    return re.sub(r"\{[^{}]*\}|\\[A-Za-z]+|[A-Za-z][A-Za-z0-9\-]*", wrap, title)
 
 
 # ---------------------------------------------------------------- BibTeX I/O
@@ -243,8 +245,17 @@ def _parse_fields(body: str) -> "OrderedDict[str, str]":
             value = body[i + 1: j - 1]
             i = j
         elif ch == '"':
-            j = i + 1
-            while j < n and body[j] != '"':
+            depth, j = 0, i + 1
+            while j < n:
+                if body[j] == "\\" and j + 1 < n:
+                    j += 2
+                    continue
+                if body[j] == "{":
+                    depth += 1
+                elif body[j] == "}" and depth:
+                    depth -= 1
+                elif body[j] == '"' and depth == 0:
+                    break
                 j += 1
             value = body[i + 1: j]
             i = j + 1

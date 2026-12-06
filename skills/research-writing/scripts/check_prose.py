@@ -136,7 +136,8 @@ MASK_PATTERNS = (
     r"<[^>]+>",
     r"(?m)^[ \t]*(?:---+|___+|\*\*\*+)[ \t]*$",
     r"(?m)^[ \t]*>[^\n]*$",
-    r"\u201c[^\u201d]*\u201d|\"[^\"\n]*\"|\u2018[^\u2019]*\u2019",
+    r"https?://[^\s)\]>\"']+",
+    r"\u201c[^\u201d\n]*\u201d|\"[^\"\n]*\"|\u2018[^\u2019\n]*\u2019",
 )
 
 WORD_RE = re.compile(r"[A-Za-z]+(?:[-'][A-Za-z]+)*|[\u4e00-\u9fff]")
@@ -156,7 +157,7 @@ def prose_only(text: str) -> str:
         text = re.sub(pattern, lambda m: re.sub(r"[^\n]", " ", m.group(0)), text, flags=re.S)
 
     # TeX comments: an unescaped % not preceded by a digit (percent values stay).
-    text = re.sub(r"(?<!\\)%[^\n]*", lambda m: " " * len(m.group(0)), text)
+    text = re.sub(r"(?<![\\\d])%[^\n]*", lambda m: " " * len(m.group(0)), text)
     return text.replace("|", " ")
 
 
@@ -198,9 +199,7 @@ def inspect(text: str, em_dash_limit) -> dict:
     for sentence in re.finditer(r"[^\u3002\uff01\uff1f.!?\n]+", prose):
         hits = list(CAPABILITY_LABELS.finditer(sentence.group(0)))
         if len(hits) >= 2:
-            offset = sentence.start()
-            add(issues, "capability_label_cluster", "advisory", prose,
-                re.compile(re.escape(sentence.group(0))).search(prose, offset),
+            add(issues, "capability_label_cluster", "advisory", prose, sentence,
                 "Clustered ability labels. Keep those naming a real property; replace the rest with the operation.")
 
     # Enumeration that may be a template rather than a real sequence.
@@ -218,7 +217,7 @@ def inspect(text: str, em_dash_limit) -> dict:
         marks = list(re.finditer(r"[;\uff1b]", para.group(0)))
         if len(marks) >= 3:
             clusters.append(line_of(prose, para.start()))
-    if clusters and english >= 200:
+    if clusters and len(words) >= 200:
         issues.append({
             "code": "semicolon_cluster",
             "severity": "advisory",
@@ -251,7 +250,7 @@ def inspect(text: str, em_dash_limit) -> dict:
         issues.append({
             "code": "overused_vocabulary",
             "severity": "advisory",
-            "line": 1,
+            "line": 0,
             "terms": sorted(over, key=lambda kv: -kv[1]),
             "message": "Words that often advertise importance rather than carry it. Check each against the evidence; keep defined terms.",
         })
@@ -263,7 +262,7 @@ def inspect(text: str, em_dash_limit) -> dict:
         issues.append({
             "code": "dense_generic_adjectives",
             "severity": "advisory",
-            "line": 1,
+            "line": 0,
             "terms": sorted([t for t in tech if t[1]], key=lambda kv: -kv[1]),
             "message": "High density of generic adjectives. Most are legitimate technical terms here; check only the generic uses.",
         })
@@ -273,7 +272,7 @@ def inspect(text: str, em_dash_limit) -> dict:
         issues.append({
             "code": "em_dash_limit",
             "severity": "error",
-            "line": 1,
+            "line": 0,
             "count": em,
             "limit": em_dash_limit,
             "message": f"{em} em dashes exceeds the requested limit of {em_dash_limit}.",
@@ -306,7 +305,7 @@ def render(result: dict) -> str:
     order = {"error": 0, "warning": 1, "advisory": 2}
     for issue in sorted(result["issues"], key=lambda i: (order[i["severity"]], i["line"])):
         tag = issue["code"]
-        loc = f"line {issue['line']}" if issue["line"] > 1 else "document"
+        loc = f"line {issue['line']}" if issue["line"] else "document"
         detail = ""
         if "text" in issue and issue["text"].strip():
             detail = f" [{issue['text'].strip()}]"
@@ -318,6 +317,9 @@ def render(result: dict) -> str:
 
 
 def main(argv=None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     p = argparse.ArgumentParser(
         prog="check_prose.py",
         description="Locate defensive and mechanical prose for contextual review. Non-mutating.",

@@ -30,7 +30,7 @@ State the tier only when you know it. `CCF-A`, `CCF-B`, `CCF-C` refer to the Chi
 
 **Tier moved between editions — state the edition.** `IJCAI` was CCF-A through the 2022 edition and is CCF-B in the seventh (2026) edition, which also promoted `ICLR` to CCF-A; `ECCV` is CCF-B in both. Older advice and older papers still say "IJCAI is CCF-A", so naming the edition is the only way to avoid contradicting a source the user trusts.
 
-**Not CCF-A, commonly listed:** ECCV and ACL/EMNLP/NAACL siblings follow their own classification; ECCV is often CCF-B. ICASSP, ICME, ICPR, CIKM, DASFAA, ECML-PKDD, ICDM, ICPP, IPDPS, ICDCS, WSDM, SenSys, MobiSys, CoNEXT, RAID, CHES, PKC, TCC, ICRA, IROS, MICCAI, ATC-adjacent venues, HotNets, HotStorage, VEE, SoCC, MSST, RTAS, and conference-specific workshops are generally **not** CCF-A. Confirm each individually before advising.
+**Not CCF-A, commonly listed:** ECCV, plus EMNLP and NAACL (siblings of ACL), follow their own classification; ECCV is often CCF-B. ICASSP, ICME, ICPR, CIKM, DASFAA, ECML-PKDD, ICDM, ICPP, IPDPS, ICDCS, WSDM, SenSys, MobiSys, CoNEXT, RAID, CHES, PKC, TCC, ICRA, IROS, MICCAI, ATC-adjacent venues, HotNets, HotStorage, VEE, SoCC, MSST, RTAS, and conference-specific workshops are generally **not** CCF-A. Confirm each individually before advising.
 
 Rule capture and precedence: `venue-compliance` §2. Deadlines and page budgets change every year; do not carry a remembered value into a new submission cycle.
 

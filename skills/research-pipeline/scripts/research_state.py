@@ -55,7 +55,7 @@ BACK_EDGES = {
 CLAIM_STATUS = ["proposed", "tested", "supported", "contradicted",
                 "inconclusive", "scope_limited", "retired"]
 TERMINAL = {"supported", "contradicted", "inconclusive", "scope_limited", "retired"}
-NEEDS_EVIDENCE = {"tested", "supported", "contradicted", "scope_limited"}
+NEEDS_EVIDENCE = {"tested"} | TERMINAL
 # Exploration is a budget, so the cap is enforced rather than advised.
 MAX_OPEN_BRANCHES = 3
 
@@ -109,8 +109,8 @@ def save(project: Path, state: dict) -> None:
 def _claim_row(claim: dict) -> str:
     ev = len(claim.get("evidence") or [])
     flag = " asserted" if claim.get("asserted") else ""
-    return (f"| {claim['id']} | {claim['status']}{flag} | "
-            f"{claim['text'][:64]} | {ev} |")
+    text = str(claim["text"])[:64].replace("\r\n", " ").replace("\n", " ").replace("|", r"\|")
+    return f"| {claim['id']} | {claim['status']}{flag} | {text} | {ev} |"
 
 
 def render_digest(state: dict) -> str:
@@ -121,6 +121,7 @@ def render_digest(state: dict) -> str:
         f"- stage: **{state['stage']}** (gate: {gate['status']})",
         f"- question: {state.get('question', {}).get('text') or '(unset)'}",
         f"- updated: {state.get('updated')}",
+        f"- scope: {gate['scope']}",
         "",
         "## Claims",
         "",
@@ -197,7 +198,7 @@ def evaluate_gate(state: dict, stage: str) -> dict:
         prior = state.get("prior_art") or []
         chk("at least two works located", len(prior) >= 2,
             f"{len(prior)} recorded",
-            "prior DIR --work W --relation closest|competitor|contradicts|background --locator DOI")
+            "prior DIR --work W --relation closest|competitor|contradicts|background|enabling --locator DOI")
         chk("a nearest competitor is named",
             any(p.get("relation") in ("closest", "competitor", "contradicts") for p in prior),
             "related work with no closest work is a survey, not a gap",
@@ -261,7 +262,7 @@ def evaluate_gate(state: dict, stage: str) -> dict:
             "claim add DIR --text '...' --falsifier '...'")
         chk("no asserted claim is left unadjudicated", not open_,
             f"{len(asserted)} asserted; unadjudicated: {', '.join(open_) if open_ else 'none'}",
-            "claim set DIR --id <id> --status supported|contradicted|inconclusive|scope_limited")
+            "claim set DIR --id <id> --status supported|contradicted|inconclusive|scope_limited|retired")
     elif stage == "write":
         chk("a draft artifact exists",
             any(a.get("kind") in ("draft", "manuscript") for a in artifacts),
@@ -270,7 +271,7 @@ def evaluate_gate(state: dict, stage: str) -> dict:
         uncompared = [p["id"] for p in preregs if not p.get("observed")]
         chk("pre-registered predictions were compared to outcomes", not uncompared,
             f"uncompared: {', '.join(uncompared) if uncompared else 'none'}",
-            "prereg compare DIR --id P1 --observed ... --matched yes|no",
+            "prereg compare DIR --id P1 --observed ... --matched yes|no|partial",
             severity="advisory")
     elif stage == "red_team":
         reviews = state.get("reviews") or []
@@ -300,7 +301,7 @@ def evaluate_gate(state: dict, stage: str) -> dict:
     # on every gate until it is verified. Otherwise the assumption is forgotten
     # between `gap` and `submit`.
     gap = state.get("gap") or {}
-    if stage not in ("intake", "question", "prior_art") and _nonempty(gap.get("text")) \
+    if stage not in ("intake", "question", "prior_art", "gap") and _nonempty(gap.get("text")) \
             and gap.get("status") != "verified":
         chk("the gap is still assumed, not verified", False,
             f"status={gap.get('status') or 'missing'}; an assumed gap may not carry a paper",
@@ -348,9 +349,10 @@ def consistency(state: dict) -> list[dict]:
             add("minor", f"decision {decision['id']} records no condition that would reverse it")
     history = state.get("history") or []
     for entry in history:
-        if entry.get("gate") == "fail" and not entry.get("note"):
-            add("major", f"stage moved {entry['from']} -> {entry['to']} with a failing gate and no note",
-                "record why the gate was overridden")
+        if (entry.get("gate") == "fail" or entry.get("skipped")) and not entry.get("note"):
+            why = "a failing gate" if entry.get("gate") == "fail" else f"skipped {', '.join(entry['skipped'])}"
+            add("major", f"stage moved {entry['from']} -> {entry['to']} with {why} and no note",
+                "record why the transition was overridden")
     return findings
 
 
@@ -391,8 +393,16 @@ def cmd_init(args):
 def cmd_set_question(args):
     project = Path(args.dir).resolve()
     state = load(project)
-    state["question"] = {"text": args.text, "falsifier": args.falsifier or "",
-                         "scope": args.scope or ""}
+    q = dict(state.get("question") or {"text": "", "falsifier": "", "scope": ""})
+    if args.text is not None:
+        q["text"] = args.text
+    if args.falsifier is not None:
+        q["falsifier"] = args.falsifier
+    if args.scope is not None:
+        q["scope"] = args.scope
+    if not _nonempty(q.get("text")):
+        die("`set-question` needs --text when no question is recorded yet")
+    state["question"] = q
     save(project, state)
     print("question set")
 
@@ -416,16 +426,25 @@ def cmd_prior(args):
         "locator": args.locator, "note": args.note or "", "at": now(),
     })
     save(project, state)
-    print(f"prior art recorded ({len(existing) + 1} total)")
+    print(f"prior art recorded ({len(existing)} total)")
 
 
 def cmd_gap(args):
     project = Path(args.dir).resolve()
     state = load(project)
-    state["gap"] = {"text": args.text, "status": args.status,
-                    "basis": args.basis or "", "at": now()}
+    gap = dict(state.get("gap") or {"text": "", "status": "", "basis": ""})
+    if args.text is not None:
+        gap["text"] = args.text
+    if args.status is not None:
+        gap["status"] = args.status
+    if args.basis is not None:
+        gap["basis"] = args.basis
+    if not _nonempty(gap.get("text")):
+        die("`gap` needs --text when no gap is recorded yet")
+    gap["at"] = now()
+    state["gap"] = gap
     save(project, state)
-    if args.status != "verified":
+    if gap["status"] != "verified":
         print("recorded as assumed. An assumed gap may not carry a paper; verify it before design.")
     else:
         print("gap recorded as verified")
@@ -477,9 +496,15 @@ def cmd_prereg(args):
         print(f"pre-registered {pid}")
         return 0
     if args.action == "compare":
+        if not args.id:
+            die("`prereg compare` needs --id")
         target = next((p for p in items if p["id"] == args.id), None)
         if target is None:
             die(f"no prereg {args.id}")
+        if not _nonempty(args.observed):
+            die("`prereg compare` needs --observed")
+        if args.matched is None:
+            die("`prereg compare` needs --matched yes|no|partial")
         target.update(observed=args.observed, matched=args.matched, compared_at=now())
         save(project, state)
         print(f"{args.id} compared: matched={args.matched}")
@@ -525,7 +550,7 @@ def cmd_claim(args):
     if target is None:
         die(f"no claim {args.id}; `claim list` shows the ids")
     if args.status:
-        if args.status == "tested" and target["status"] == "proposed" and not args.evidence:
+        if args.status == "tested" and not (args.evidence or target["evidence"]):
             die("moving to tested needs --evidence; an untested claim cannot be 'tested'")
         if args.status in TERMINAL and not (args.evidence or target["evidence"]):
             die(f"{args.status} needs evidence; a withdrawn claim still needs the "
@@ -573,6 +598,8 @@ def cmd_branch(args):
     state = load(project)
     branches = state.setdefault("branches", [])
     if args.action == "add":
+        if not _nonempty(args.question):
+            die("`branch add` needs --question")
         opened = [b for b in branches if b.get("state") == "open"]
         if len(opened) >= MAX_OPEN_BRANCHES:
             die(f"{len(opened)} branches are already open; close one before opening another. "
@@ -587,11 +614,22 @@ def cmd_branch(args):
         if not args.kill_criteria:
             print("no kill criteria: this branch has no stopping rule and will consume the budget")
         return 0
+    if not args.id:
+        die("`branch set` needs --id")
+    if not args.state:
+        die("`branch set` needs --state")
     target = next((b for b in branches if b["id"] == args.id), None)
     if target is None:
         die(f"no branch {args.id}")
+    if args.state == "open" and target.get("state") != "open":
+        opened = [b for b in branches if b.get("state") == "open"]
+        if len(opened) >= MAX_OPEN_BRANCHES:
+            die(f"{len(opened)} branches are already open; close one before reopening {args.id}")
     target["state"] = args.state
-    target["closed_at"] = now()
+    if args.state == "open":
+        target.pop("closed_at", None)
+    else:
+        target["closed_at"] = now()
     save(project, state)
     print(f"{args.id} -> {args.state}")
     return 0
@@ -624,15 +662,20 @@ def cmd_artifact(args):
 def cmd_review(args):
     project = Path(args.dir).resolve()
     state = load(project)
+    if args.blocking < 0 or args.major < 0 or args.minor < 0:
+        die("review counts (--blocking, --major, --minor) cannot be negative")
     reviews = state.setdefault("reviews", [])
     if args.action == "resolve":
-        target = next((r for r in reviews if r["round"] == args.round), None)
+        if not reviews:
+            die("no review rounds recorded")
+        round_no = args.round if args.round is not None else reviews[-1]["round"]
+        target = next((r for r in reviews if r["round"] == round_no), None)
         if target is None:
-            die(f"no review round {args.round}")
+            die(f"no review round {round_no}")
         target["blocking_resolved"] = int(args.blocking or 0)
         target["resolved_at"] = now()
         save(project, state)
-        print(f"round {args.round}: {target['blocking_resolved']}/{target['blocking']} blocking resolved")
+        print(f"round {round_no}: {target['blocking_resolved']}/{target['blocking']} blocking resolved")
         return 0
     if args.round is not None and any(r["round"] == args.round for r in reviews):
         die(f"review round {args.round} already exists; "
@@ -764,15 +807,22 @@ def cmd_next(args):
     state = load(project)
     gate = evaluate_gate(state, state["stage"])
     print(f"stage {state['stage']} | gate {gate['status']}")
-    blockers = [c for c in gate["checks"] if not c["ok"]]
+    blockers = [c for c in gate["checks"] if not c["ok"] and c["severity"] == "block"]
+    advisories = [c for c in gate["checks"] if not c["ok"] and c["severity"] == "advisory"]
     if blockers:
         print("clear these to leave this stage, in order:")
-        for check in blockers:
+        for check in blockers + advisories:
             tag = "must" if check["severity"] == "block" else "should"
             print(f"  [{tag}] {check['check']}: {check['detail']}")
             if check["hint"]:
                 print(f"        {check['hint']}")
         return 0
+    if advisories:
+        print("advisory warnings (not blocking):")
+        for check in advisories:
+            print(f"  [should] {check['check']}: {check['detail']}")
+            if check["hint"]:
+                print(f"        {check['hint']}")
     idx = STAGE_INDEX[state["stage"]]
     if idx + 1 >= len(STAGES):
         print("gate clear. Final stage: confirm the checklist, then deliver.")
@@ -797,11 +847,11 @@ def cmd_check(args):
     else:
         if not findings:
             print("consistent. No invariant violated in the ledger.")
-            print("This says nothing about the science, only about the record.")
         for f in findings:
             print(f"[{f['severity']:8}] {f['finding']}")
             if f["fix"]:
                 print(f"           fix: {f['fix']}")
+        print("scope: ledger records only; scientific soundness is not checked here.")
     worst = any(f["severity"] == "blocking" for f in findings)
     return 1 if worst else 0
 
@@ -908,7 +958,7 @@ def build_parser():
     p.add_argument("--force", action="store_true")
 
     p = add("set-question", cmd_set_question, "record or replace the research question")
-    p.add_argument("--text", required=True)
+    p.add_argument("--text")
     p.add_argument("--falsifier")
     p.add_argument("--scope")
 
@@ -920,7 +970,7 @@ def build_parser():
     p.add_argument("--note")
 
     p = add("gap", cmd_gap, "record the gap and whether it is verified")
-    p.add_argument("--text", required=True)
+    p.add_argument("--text")
     p.add_argument("--status", required=True, choices=["verified", "assumed"])
     p.add_argument("--basis")
 
@@ -1005,7 +1055,7 @@ def build_parser():
     p.add_argument("--status", required=True, choices=["pass", "fail", "waived"])
     p.add_argument("--evidence")
 
-    add("gate", cmd_gate, "evaluate a stage gate").add_argument("--stage")
+    add("gate", cmd_gate, "evaluate a stage gate").add_argument("--stage", choices=STAGES)
 
     p = add("advance", cmd_advance, "advance to a later stage through its gate")
     p.add_argument("--to", required=True)

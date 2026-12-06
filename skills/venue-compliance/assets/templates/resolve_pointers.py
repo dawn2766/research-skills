@@ -22,8 +22,15 @@ SHARED = os.path.join(HERE, "_shared")
 
 
 def resolve(venue, dest):
-    manifest = json.load(open(os.path.join(SHARED, "MANIFEST.json"), encoding="utf-8"))
-    shutil.copytree(os.path.join(HERE, venue), dest, dirs_exist_ok=True)
+    venue = venue.strip("/\\")
+    if venue in ("", ".", "..", "_shared") or "/" in venue or "\\" in venue:
+        sys.exit(f"error: invalid venue name: {venue!r}")
+    src = os.path.join(HERE, venue)
+    if not os.path.isdir(src):
+        sys.exit(f"error: venue directory not found: {venue}")
+    with open(os.path.join(SHARED, "MANIFEST.json"), encoding="utf-8") as f:
+        manifest = json.load(f)
+    shutil.copytree(src, dest, dirs_exist_ok=True)
     prefix = venue + "/"
     count = 0
     for rel, target in manifest.items():

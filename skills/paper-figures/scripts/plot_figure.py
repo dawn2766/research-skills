@@ -5,8 +5,8 @@ Subcommands
 -----------
 bar       Grouped bars with optional error columns (bars start at zero).
 line      Line chart over one axis variable (log-x/log-y available).
-scatter   Scatter with optional error bars.
-box       Box/strip comparison over groups.
+scatter   Scatter with optional group labels and Pareto frontier.
+box       Box plot per group over replicate rows.
 
 Every subcommand writes PDF (vector), and optionally SVG/PNG. Defaults follow
 the rules in SKILL.md: colorblind-safe palette, no chartjunk, axis labels with
@@ -99,7 +99,7 @@ def load(path: str) -> pd.DataFrame:
     if not p.exists():
         fail(f"CSV not found: {path}")
     try:
-        df = pd.read_csv(p)
+        df = pd.read_csv(p, encoding="utf-8-sig")
     except Exception as exc:  # noqa: BLE001 - surface any parse failure plainly
         fail(f"cannot parse {path} as CSV: {exc}")
     if df.empty:
@@ -114,13 +114,15 @@ def require(df: pd.DataFrame, cols: list[str], path: str) -> None:
 
 
 def save(fig, out: str, extra: list[str]) -> list[str]:
-    written = []
-    targets = [out]
+    written: list[str] = []
+    seen: set[Path] = set()
     base = Path(out)
-    for ext in extra:
-        targets.append(str(base.with_suffix(f".{ext.lstrip('.')}")))
-    for t in targets:
-        tp = Path(t)
+    targets = [base] + [base.with_suffix(f".{ext.lstrip('.')}") for ext in extra]
+    for tp in targets:
+        key = tp.resolve()
+        if key in seen:
+            continue
+        seen.add(key)
         if tp.parent and str(tp.parent):
             tp.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(tp)
@@ -135,21 +137,22 @@ def cmd_bar(args: argparse.Namespace) -> None:
     yerr_col = args.yerr or ""
 
     if series_col == args.x:
-        labels = list(dict.fromkeys(df[args.x].astype(str)))
-        fig, ax = plt.subplots(figsize=(args.width, args.height))
-        vals = df.set_index(df[args.x].astype(str))[args.y]
-        ordered = [v for v in labels if v in vals.index]
-        heights = [float(vals.loc[v]) if not hasattr(vals.loc[v], "iloc") else float(vals.loc[v].iloc[0]) for v in ordered]
+        key = df[args.x].astype(str)
+        means = df.groupby(key, sort=False)[args.y].mean()
+        ordered = list(means.index)
+        heights = [float(v) for v in means.values]
         errs = None
         if yerr_col:
             require(df, [yerr_col], args.csv)
-            e = df.set_index(df[args.x].astype(str))[yerr_col]
-            errs = [float(e.loc[v]) if not hasattr(e.loc[v], "iloc") else float(e.loc[v].iloc[0]) for v in ordered]
+            e_means = df.groupby(key, sort=False)[yerr_col].mean().reindex(ordered)
+            errs = [float(v) for v in e_means.values]
+        fig, ax = plt.subplots(figsize=(args.width, args.height))
         ax.bar(ordered, heights, yerr=errs, capsize=2, width=0.6,
                color=PALETTE[0], edgecolor="black", linewidth=0.5,
                error_kw={"elinewidth": 0.6, "capthick": 0.6})
         ax.set_xticks(range(len(ordered)))
         ax.set_xticklabels(ordered, rotation=args.rotate)
+        y_clean = pd.Series(heights).dropna()
     else:
         require(df, [series_col], args.csv)
         pivot_err = None
@@ -171,10 +174,15 @@ def cmd_bar(args: argparse.Namespace) -> None:
         ax.set_xticks(list(idx))
         ax.set_xticklabels([str(v) for v in piv.index], rotation=args.rotate)
         ax.legend(title=args.legend_title or None, ncol=min(n, 4))
+        y_clean = pd.Series(piv.to_numpy().ravel()).dropna()
 
     ax.set_xlabel(args.xlabel or "")
     ax.set_ylabel(args.ylabel or args.y)
-    ax.set_ylim(bottom=0)
+    if not y_clean.empty:
+        if y_clean.min() >= 0:
+            ax.set_ylim(bottom=0)
+        elif y_clean.max() <= 0:
+            ax.set_ylim(top=0)
     if args.title:
         ax.set_title(args.title)
     finish(args, fig)
@@ -218,12 +226,12 @@ def cmd_scatter(args: argparse.Namespace) -> None:
                        color=PALETTE[i % len(PALETTE)],
                        marker=MARKERS[i % len(MARKERS)],
                        s=22, edgecolor="black", linewidth=0.4, zorder=3)
-        ax.legend(title=args.legend_title or args.label, ncol=args.legend_cols)
     else:
         ax.scatter(df[args.x], df[args.y], color=PALETTE[0], s=22,
                    edgecolor="black", linewidth=0.4, zorder=3)
     if args.frontier:
-        pts = sorted(zip(df[args.x], df[args.y]), key=lambda p: (p[0], p[1]))
+        valid = df[[args.x, args.y]].dropna()
+        pts = sorted(zip(valid[args.x], valid[args.y]), key=lambda p: (p[0], -p[1]))
         fx, fy, best = [], [], float("-inf")
         for x, y in pts:
             if y > best:
@@ -232,7 +240,9 @@ def cmd_scatter(args: argparse.Namespace) -> None:
                 fy.append(y)
         ax.plot(fx, fy, color="black", linewidth=0.7, linestyle="--",
                 label="Pareto frontier", zorder=2)
-        ax.legend(ncol=args.legend_cols)
+    if args.label or args.frontier:
+        legend_title = (args.legend_title or args.label) if args.label else args.legend_title
+        ax.legend(title=legend_title, ncol=args.legend_cols)
     ax.set_xlabel(args.xlabel or args.x)
     ax.set_ylabel(args.ylabel or args.y)
     if args.title:
@@ -265,7 +275,6 @@ def cmd_box(args: argparse.Namespace) -> None:
 
 
 def finish(args: argparse.Namespace, fig) -> None:
-    plt.rcParams.update(RCPARAMS)
     if args.tight:
         fig.tight_layout()
     extra = [e for e in (args.also or [])]
@@ -277,6 +286,9 @@ def finish(args: argparse.Namespace, fig) -> None:
 
 
 def main() -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
     plt.rcParams.update(RCPARAMS)
     p = argparse.ArgumentParser(
         description="Publication-ready plots from CSV with one consistent style.",

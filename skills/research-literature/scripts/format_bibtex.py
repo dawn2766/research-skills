@@ -80,12 +80,9 @@ class BibTeXFormatter:
 
         # Fix DOI (remove URL prefix if present)
         if 'doi' in fields:
-            doi = fields['doi']
-            doi = doi.replace('https://doi.org/', '')
-            doi = doi.replace('http://doi.org/', '')
-            doi = doi.replace('https://dx.doi.org/', '')
-            doi = doi.replace('http://dx.doi.org/', '')
-            doi = doi.replace('doi:', '')
+            doi = fields['doi'].strip()
+            doi = re.sub(r'^https?://(?:dx\.)?doi\.org/', '', doi, flags=re.IGNORECASE)
+            doi = re.sub(r'^doi:\s*', '', doi, flags=re.IGNORECASE)
             fields['doi'] = doi.strip()
 
         # Fix author separators (semicolon or ampersand to 'and')
@@ -119,33 +116,48 @@ class BibTeXFormatter:
             doi = entry['fields'].get('doi', '').strip().lower()
             key = entry['key']
 
-            # Check DOI first (more reliable)
-            if doi:
-                if doi in seen_dois:
-                    print(f'Duplicate DOI found: {doi} (skipping {key})', file=sys.stderr)
-                    continue
-                seen_dois.add(doi)
-
-            # Check citation key
+            # Check both before mutating either set so a key-duplicate does not poison seen_dois.
+            if doi and doi in seen_dois:
+                print(f'Duplicate DOI found: {doi} (skipping {key})', file=sys.stderr)
+                continue
             if key in seen_keys:
                 print(f'Duplicate citation key found: {key} (skipping)', file=sys.stderr)
                 continue
-            seen_keys.add(key)
 
+            if doi:
+                seen_dois.add(doi)
+            seen_keys.add(key)
             unique_entries.append(entry)
 
         return unique_entries
 
-    def rekey_entries(self, entries: List[Dict]) -> List[Dict]:
+    @staticmethod
+    def _disambiguate_keys(entries: List[Dict]) -> List[Dict]:
+        """Append suffixes ('b'..'z', then '27', '28', ...) to colliding keys."""
+        out = []
+        used: Dict[str, int] = {}
+        for entry in entries:
+            base = entry['key']
+            if base in used:
+                used[base] += 1
+                count = used[base]
+                suffix = chr(ord('a') + count) if count < 26 else str(count + 1)
+                updated = dict(entry)
+                updated['key'] = f'{base}{suffix}'
+                out.append(updated)
+            else:
+                used[base] = 0
+                out.append(entry)
+        return out
+
+    def rekey_entries(self, entries: List[Dict], disambiguate: bool = True) -> List[Dict]:
         """Rewrite citation keys to this skill's shared scheme.
 
         Entries pulled from different sources arrive with different key
         conventions, which hides duplicates. Collisions between genuinely
-        distinct papers get a letter suffix.
+        distinct papers get a suffix when disambiguate is True.
         """
         rekeyed = []
-        used = {}
-
         for entry in entries:
             fields = entry['fields']
             base = citation_key(
@@ -153,19 +165,10 @@ class BibTeXFormatter:
                 fields.get('year', ''),
                 fields.get('title', ''),
             )
-            if base in used:
-                used[base] += 1
-                # 'a' is the original, so the second occurrence becomes 'b'.
-                new_key = f'{base}{chr(ord("a") + used[base])}'
-            else:
-                used[base] = 0
-                new_key = base
-
             updated = dict(entry)
-            updated['key'] = new_key
+            updated['key'] = base
             rekeyed.append(updated)
-
-        return rekeyed
+        return self._disambiguate_keys(rekeyed) if disambiguate else rekeyed
 
     def sort_entries(self, entries: List[Dict], sort_by: str = 'key', descending: bool = False) -> List[Dict]:
         """
@@ -246,10 +249,10 @@ class BibTeXFormatter:
             print('Fixing common issues...', file=sys.stderr)
             entries = [self.fix_common_issues(e) for e in entries]
 
-        # Rekey before deduplicating, so cross-source duplicates collapse.
+        # Assign unsuffixed base keys before deduplicating so cross-source duplicates collapse.
         if rekey:
             print('Rewriting citation keys...', file=sys.stderr)
-            entries = self.rekey_entries(entries)
+            entries = self.rekey_entries(entries, disambiguate=not deduplicate)
 
         # Deduplicate
         if deduplicate:
@@ -259,6 +262,8 @@ class BibTeXFormatter:
             removed = original_count - len(entries)
             if removed > 0:
                 print(f'Removed {removed} duplicate(s)', file=sys.stderr)
+            if rekey:
+                entries = self._disambiguate_keys(entries)
 
         # Sort
         if sort_by:

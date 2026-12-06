@@ -2,7 +2,7 @@
 """Parse arXiv Atom XML into JSON records, catching arXiv's HTTP-200 failures.
 
 arXiv has no JSON output, and its Atom feed has four traps that make hand-rolled
-parsing quietly wrong (all documented in references/arxiv.md):
+parsing quietly wrong:
 
 - The feed carries its own `<link>` before the first entry, so "the first link"
   is the query URL, not a paper.

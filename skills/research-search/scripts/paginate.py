@@ -28,6 +28,7 @@ Crossref, or OpenAlex; OPENALEX_API_KEY raises the OpenAlex daily budget.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import sys
@@ -106,7 +107,7 @@ def fetch(url: str, *, headers: dict[str, str] | None = None) -> Any:
     except urllib.error.HTTPError as error:
         # Servers may echo credentials in their error bodies. Do not print them.
         raise RuntimeError(f"HTTP {error.code} from {redact_url(url)}") from error
-    except urllib.error.URLError as error:
+    except (urllib.error.URLError, TimeoutError, http.client.HTTPException, OSError) as error:
         raise RuntimeError(f"could not reach {redact_url(url)}") from error
     try:
         return json.loads(body)

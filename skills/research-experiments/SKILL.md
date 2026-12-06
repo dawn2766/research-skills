@@ -11,7 +11,7 @@ metadata:
 
 Load `research-core` first. This skill owns the path from a claim to a defensible measurement: what to compare, how to build and run it, and what the result does and does not show.
 
-Two modes that share one discipline. Read §1–§2 always, then take the mode that matches the request.
+Three modes that share one discipline. Read §1–§2 always, then take the mode that matches the request.
 
 | Mode | The user is asking | Go to |
 | --- | --- | --- |
@@ -83,7 +83,7 @@ Then apply the honesty checks:
 
 Missing values stay missing. Never fill a cell to complete a table.
 
-## 6. Design Output
+## 6. Design And Interpret Output
 
 Design mode returns: the claims, the comparisons, the protocol, the runs required, and the table rows you expect to fill. Mark which are supplied and which are still unknown.
 
@@ -97,6 +97,8 @@ python -X utf8 scripts/research_state.py baseline   <project> --name ... --locat
 python -X utf8 scripts/research_state.py prereg add <project> --prediction "<the observation you expect>" \
   --decision-rule "<what outcome counts as support, fixed now>"
 ```
+
+`scripts/research_state.py` is relative to the `research-pipeline` skill directory.
 
 The decision rule is the part that must not move. Write it so that a result which refutes the idea is reachable — if every outcome would count as support, the design has no test in it.
 
@@ -159,7 +161,7 @@ Stability: loss spikes have causes (LR, warmup, data outliers, numerical range).
 
 When choosing a codebase to build on, prefer one that is maintained, widely cited, and has a reproducible baseline and clean evaluation. Weight the ease of reproducing its numbers above the elegance of its abstractions.
 
-Implement and interpret modes both return: what changed or was compared, the command to reproduce it, the measured before/after numbers with their protocol, and what remains uncertain. If something did not work, say so and what it rules out.
+Implement mode returns: what changed or was compared, the command to reproduce it, the measured before/after numbers with their protocol, and what remains uncertain. If something did not work, say so and what it rules out.
 
 Do not report a number you did not measure. Do not present a partial run as complete.
 
