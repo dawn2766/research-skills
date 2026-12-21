@@ -1,61 +1,36 @@
-# Autonomy Contract
+# Autonomy contract
 
-How far the agent may go without checking in, and when it must stop. Autonomy here means **self-directed work with recorded reasons**, never unrecorded freedom.
+The user's request determines the work. These modes describe the grant already given. They do not create new permissions.
 
-## The Three Modes
-
-| Mode | The agent may | Requires |
+| Mode | Scope | Record |
 | --- | --- | --- |
-| **Assist** (default) | Do the next single step the user asked for | Nothing beyond the request |
-| **Drive** | Take up to ~5 consecutive steps inside one stage, recording each | A ledger entry per step and a stated stopping rule |
-| **Sweep** | Try an exploration branch to completion | A `branch` record with kill criteria and a budget |
+| Assist | Complete the requested step or analysis, including routine checks | The requested deliverable. Respect read-only and plan-only constraints. |
+| Drive | Progress through the requested stage or stages while the evidence permits | Key actions, outcomes and decisions in the authorized project ledger |
+| Sweep | Explore a bounded branch | Open a branch with a question, stopping criterion and budget before committing resources |
 
-The user grants Drive or Sweep by saying so, or by asking for something only they can mean — "推进到底", "自己跑起来", "把这条线做完". Ambiguity resolves to Assist.
+For "推进到底" or "把这条线做完", identify the requested endpoint and any existing limits. A request to prepare a submission package ends at the package unless actual submission is authorized.
 
-## What Never Needs Asking
+## Choosing actions
 
-- Filling a ledger field the gate names.
-- Running the *next* command `next` printed.
-- Reading any file in the project, the skill, or the cited sources.
-- Running a pilot whose cost is under a few minutes.
-- Recording a decision, a negative result, or a killed branch.
+- Read relevant evidence and perform reversible checks within scope. Use the existing project conventions. A hint from `next` is a template to evaluate, never an instruction to run a command blindly.
+- Check available budget, expected cost and authorization before launching jobs, downloading data, using paid APIs or transmitting material. A cheap pilot can still exceed the scope of a design-only request.
+- Keep the original question, decision rule and supplied constraints visible. Where the evidence conflicts, check identities, versions, units and protocols. Record the disagreement even when it remains unresolved.
+- Ask for a decision only when a consequential scope change, commitment or missing authorization exceeds the request. Continue independent work. Do not ask for facts the ledger or accessible sources already provide.
 
-## What Must Be Asked
+## Stopping rules
 
-The answer changes the science or the cost:
+Pause the affected path and report the evidence when any of these occurs.
 
-- **The question itself**, or its scope, once data exists. Recovering from a question change is expensive.
-- **Abandoning a direction.** A killed branch is recorded and reported; the decision to drop a whole line of work is the user's.
-- **Claiming a result contradicts the literature** — check with the user before building on it, since it may be their citation error rather than a real contradiction.
-- **Spending real compute** — anything above roughly an hour of GPU time, a paid API run over budget, or a dataset download of consequence.
-- **Anything that touches the user's existing files** outside the project directory.
+1. **Kill criterion met.** Record the outcome and close the branch. Distinguish a failed prediction, a broken test and a decision to abandon the larger project.
+2. **Budget exhausted.** Record actual cost and remaining uncertainty. Do not silently extend the budget.
+3. **Two iterations without a new substantive record.** Explain the stall and identify the next discriminating observation. Rewording a note adds no evidence.
+4. **Same gate fails twice for the same reason.** Diagnose the cause and change the approach. Use `back` when earlier work needs revision. An authorized alternative may still be available.
+5. **Evidence conflicts with a claim.** Suspend the affected assertion, preserve the original record and reassess before building on it.
 
-## Stopping Rules
+These are agent decisions. The script enforces the cap of three open branches and records gate transitions. It cannot measure budgets or detect scientific disagreements in prose.
 
-An unattended loop stops — and reports — when any of these fire:
+## Handoff
 
-1. **A kill criterion fired.** The branch is closed as `killed` and reported with what it ruled out.
-2. **The budget is exhausted.** State the budget and what was learned per unit of it.
-3. **Two consecutive iterations produced no new ledger record.** Continued work with nothing to show is drift; the next action is a `decision` record explaining the stall, not a third attempt.
-4. **A gate has failed twice for the same reason.** The second failure means the prescribed fix was wrong. Escalate rather than retry.
-5. **Evidence conflicts with a recorded claim.** Stop and resolve; do not let the claim stand while you investigate elsewhere.
+Summarize the records changed, findings with locators, closed branches, remaining budget and next decision. Follow the user's output format. Example:
 
-## Reporting After An Unattended Run
-
-Every autonomous stretch ends with the same four lines, in this order. Keep it short — the ledger holds the detail.
-
-```
-did:        <the stage transitions and records added>
-learned:    <what is now known that was not, including what died>
-failed:     <what did not work, and what that rules out>
-next:       <the single next action, or the question for the user>
-```
-
-Never report activity as progress. "Explored four directions" is activity; "three killed, one has a pilot running" is progress.
-
-## Anti-Patterns
-
-- **Productive-looking drift.** Generating more prose, more figures, more sections when the loop has stalled. If the ledger did not change, the work did not advance.
-- **Asking to avoid deciding.** A question whose answer is derivable from the ledger, the sources, or the stated goal should be answered, not asked.
-- **Deciding to avoid asking.** Skipping the user on a scope change because it is "obviously" what they want.
-- **Silencing a stall by lowering the bar.** When a gate is repeatedly unreachable, the fix is a `back` edge or a scope change, never `advance --force` repeated.
+> B2 closed after the matched split removed the gain (R4, analysis/split.md:12). One of three GPU-hours remains. C1 is now inconclusive. A held-out replication would distinguish split sensitivity from noise.

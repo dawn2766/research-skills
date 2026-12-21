@@ -2,7 +2,6 @@
 
 Venue/year: ICLR 2026, as recorded in the existing library.
 Venue family: ICLR.
-Custom status: user-recognized exemplar available for a matching writing question. Selecting its relevant original passage does not activate the whole custom format; that format still follows the user's request or established preference.
 Source: OpenReview `https://openreview.net/forum?id=URpbmVEsqB`; arXiv `https://arxiv.org/abs/2505.12253`.
 Inspected version: arXiv:2505.12253v1, 18 May 2025. The observations below concern that version, not an assumed later revision.
 Use when: explaining a spatiotemporal representation, the information it carries, or connected model and dataset contributions.
@@ -47,9 +46,9 @@ The source observations below describe selected passages; adaptation advice appe
 - Separate method, dataset, and observed-result statements while making their relationship clear.
 - Preserve the distinction between a source's reported finding and an independently established fact.
 
-## User Notes
+## Selection
 
-This is one of the user's recognized exemplars. Its selected passages can help explain representations for dynamic scenes when that is the user's actual scientific object.
+Its selected passages can help explain representations for dynamic scenes when that is the user's actual scientific object.
 
 ## Do-Not-Copy Boundary
 

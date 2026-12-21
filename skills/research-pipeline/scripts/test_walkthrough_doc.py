@@ -8,9 +8,9 @@ scratch directory, and checks the exit code: 0 unless the line ends in
     python -X utf8 skills/research-pipeline/scripts/test_walkthrough_doc.py
 """
 
+import json
 import re
 import shlex
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -66,24 +66,24 @@ class TestWalkthroughDoc(unittest.TestCase):
         """The whole arc, in the doc's own order."""
         for command, expect in documented_commands():
             argv = shlex.split(command)
-            argv = [str(STATE) if token == STATE_TOKEN else token for token in argv]
-            # `python -X utf8` is the documented prefix; run it with this
-            # interpreter so the test does not depend on PATH.
-            if argv[:3] == ["python", "-X", "utf8"]:
-                args = [sys.executable, "-X", "utf8", *argv[3:]]
-            elif argv[0] == "python":
-                args = [sys.executable, *argv[1:]]
-            else:
-                args = argv
+            self.assertEqual(argv[:4], ["python", "-X", "utf8", STATE_TOKEN])
+            args = [sys.executable, "-X", "utf8", str(STATE), *argv[4:]]
             proc = subprocess.run(args, cwd=str(self.cwd), capture_output=True,
                                   text=True, encoding="utf-8")
             self.assertEqual(
                 proc.returncode, expect,
                 f"\ncommand: {command}\nexpected exit {expect}, got {proc.returncode}"
                 f"\nstdout: {proc.stdout[-600:]}\nstderr: {proc.stderr[-400:]}")
-        # The arc must land in `submit`, not somewhere mid-loop.
-        ledger = (self.cwd / "long-video" / "research.json").read_text(encoding="utf-8")
-        self.assertIn('"stage": "submit"', ledger)
+        path = self.cwd / "long-video" / "research.json"
+        ledger = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(ledger["stage"], "submit")
+        claims = {c["id"]: c for c in ledger["claims"]}
+        self.assertEqual(claims["C1"]["status"], "contradicted")
+        self.assertEqual(claims["C1"]["prereg"], ["P1"])
+        self.assertEqual(claims["C2"]["prereg"], ["P2"])
+        self.assertTrue(ledger["reviews"][0]["superseded"])
+        self.assertFalse(ledger["reviews"][-1].get("superseded"))
+        self.assertFalse(any(h.get("skipped") for h in ledger["history"]))
 
 
 if __name__ == "__main__":

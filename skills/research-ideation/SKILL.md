@@ -1,104 +1,40 @@
 ---
 name: research-ideation
-description: "Judge and develop research ideas: is this worth doing, novel enough, and how to shape a rough idea into a testable one, including rescue routes. Concept stage only; does not assess manuscript evidence, write prose, or run experiments."
+description: "Assess a research idea, generate feasible directions or turn an intuition into a testable hypothesis (科研选题、创新性判断、构思、假设与证伪). Use before a full experimental protocol or manuscript review."
 metadata:
   family: research
-  requires: research-core
   pipeline_stages: question, hypothesis
 ---
 
 # Research Ideation
 
-Load `research-core` first. This skill works at the concept stage: given an idea, decide whether it is worth doing and make it concrete enough to test.
+Start with the decision the user needs. For a verdict, lead with the recommendation and its decisive reason. For development, repair the weakest part and give a concrete next test. When the user has only a topic, use their data, time and access constraints to propose genuinely different questions. Rank them by what would be learned, cost and risk.
 
-Two modes. Pick by what the user asked, and say which mode you used only if the distinction matters to them.
+## Turn the idea into a question
 
-- **Judge** — the user wants a verdict on an existing idea.
-- **Develop** — the user wants help making an idea work, or has no idea yet.
+Recover the setting, observed limitation, proposed explanation and the consequence of resolving it. Separate supplied observations from conjecture. If the limitation itself is uncertain, test for it first.
 
-## 1. Reconstruct The Idea
+- **Method** — identify the operation, what information it uses and what should change compared with a strong simple alternative.
+- **Measurement, dataset or replication** — specify what estimate, coverage gap or reproducibility uncertainty matters, how quality will be checked and whose decision could change.
+- **Theory** — state assumptions, target statement and nearest bound or counterexample. Ask which assumption makes the result possible.
+- **Exploratory or qualitative work** — specify the population, sampling constraints, rival interpretations and what evidence would lead to revising them. Avoid imposing a numerical hypothesis on a descriptive question.
 
-Before judging, restate the idea as a claim you can test. Fill what is available; mark what is not.
+## Challenge novelty and feasibility
 
-| Field | Question |
-| --- | --- |
-| Problem | What phenomenon or capability is at stake? |
-| Limitation | What specifically do current approaches not do, and why? |
-| Insight | What changed understanding makes a different approach possible? |
-| Mechanism | What operation does the idea perform that prior work does not? |
-| Prediction | What observation would confirm or defeat it? |
-| Setting | On what data, system, or population, under what conditions? |
+Compare the closest work by mechanism, assumptions and evaluation, including work under different terminology. Use `research-search` when available for requested discovery. Record a source locator for any specific priority claim. If offline or evidence is incomplete, say which difference remains unverified and what comparison could settle it. Few search hits cannot establish novelty.
 
-A "limitation" that is only `existing methods perform poorly` is not a limitation. Push for the behavior and its cause. A "novelty" that is only `few papers study X` is coverage, not an insight.
+Check whether the proposed evidence is obtainable within the available budget, access and ethics constraints. Prefer a measurement or negative result with a clear implication over adding an unrelated module. A replication can be worthwhile even when the mechanism is known.
 
-If the insight is missing but the mechanism is plausible, that is a develop case: help locate the insight rather than reject the idea.
+## Design the smallest informative test
 
-## 2. Judge
+Name a plausible rival explanation, an observation where predictions differ and what to do for each outcome. Distinguish a failed test of the implementation, an inconclusive measurement and evidence against the hypothesis. Mark proposed thresholds as choices with a rationale. Never supply an expected performance number as a finding.
 
-Score the dimensions that exist for this idea. Do not force a fixed rubric.
+**Example.** A longer context may help because it contains earlier evidence or simply because the model gets more computation. Compare intact and shuffled histories at matched length and compute, preserving the relevant items. If shuffling preserves performance, the claim that temporal order drives the gain weakens. A drop could also reflect unnatural inputs, so check a task where order should be irrelevant.
 
-| Dimension | Fails when |
-| --- | --- |
-| Significance | Nobody's decision or capability changes if this succeeds |
-| Novelty | The mechanism already exists under another name |
-| Insight | The approach is a recombination with no stated reason it should work |
-| Testability | No observation distinguishes success from failure |
-| Feasibility | The required compute, data, or access is not available |
-| Scope | It needs three papers' worth of work to say one thing |
+## Deliver the decision
 
-Two hard checks that catch most bad ideas:
-- **Defeat test.** Name the observation that would show the idea is wrong. If nothing could, the idea is not scientific yet.
-- **Prior-art test.** Name the closest existing work and the specific difference. If you cannot name one, the field may not exist — or you have not looked.
+Choose **pursue**, **pursue if** (name a resolvable condition), **reframe** (state the new contribution) or **drop** (say what could reverse it) when a verdict helps. Ground it in the closest alternative, likely value, feasibility and main risk. Score only against an explicit scale when useful.
 
-Deliver a verdict with its reason, not a score without one. A numeric score is useful only if the user asked for one or is ranking several ideas; if you score, state the scale and what each level means.
+For a developed idea, give the proposed claim, rationale, differentiating test, stopping condition and open assumptions. A subgroup discovered after looking at results is exploratory until independently tested. Keep the original outcome visible.
 
-Verdict shapes:
-
-- **Pursue** — the idea has a defensible insight and a testable prediction.
-- **Pursue if** — blocked on a specific resolvable condition (access, a missing comparison).
-- **Reframe** — the real contribution is different from what the user described.
-- **Drop** — state the specific reason, and what would have to change.
-
-Do not soften a drop into a pursue-if to be agreeable, and do not manufacture a fatal flaw to look rigorous. The assessment follows the evidence, not the mood of the conversation.
-
-## 3. Develop
-
-When the idea is weak, fix the weakest link, not all of them.
-
-Diagnostic order — stop at the first that fails:
-
-1. **Is there a problem?** If not, find one from the field's actual open questions rather than inventing one.
-2. **Is the limitation real?** Verify it rather than assuming it. A presumed failure of all prior work is not evidence.
-3. **Is there an insight?** Ask what is now known or available that was not before. If the answer is "more compute", say so plainly.
-4. **Does the mechanism follow?** The operation must address the limitation you named.
-5. **Can it be tested?** Design the cheapest experiment that distinguishes this idea from the obvious baseline.
-
-Common rescue routes:
-
-- Narrow the setting until the claim becomes true and still interesting.
-- Replace a claimed general benefit with a specific mechanism the method can actually show.
-- Reframe an engineering result as a measurement or characterization contribution.
-- Turn a failed method into a negative result with a cause analysis.
-
-Do not rescue an idea by weakening it into something trivial, and do not add an unrelated module to manufacture novelty.
-
-## 4. Develop Output
-
-When development is the deliverable, return:
-
-1. The restated claim, with its stage marked (`proposed`).
-2. The insight, in one sentence a reader could repeat without module names.
-3. The mechanism, in terms of the operation and the information it uses.
-4. The evidence plan: the cheapest decisive test, the comparison, and what result would change the conclusion.
-5. The main risk, and what would falsify the idea.
-
-Keep it short. A developed idea the user cannot use is worse than a rough one they can.
-
-## Boundaries
-
-- Judging a manuscript's evidence or writing → `research-review`.
-- Finding the prior art an idea needs → `research-search`.
-- Turning the idea into an experiment protocol → `research-experiments`.
-- Editing the manuscript that presents the idea → `research-writing`.
-
-Never present a proposed mechanism as established, and never predict a performance number.
+An existing project can use the question, scope, mechanism, prediction and falsifier directly. Use `research-experiments` for a full protocol and `research-review` for a completed manuscript when available. A request for ideas alone does not start experiments.

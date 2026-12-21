@@ -148,6 +148,36 @@ class TestPaginateAndIoCommon(unittest.TestCase):
         self.assertFalse(short.complete)
         self.assertFalse(short.ok)
 
+        unknown = Reconciliation(expected=None, retrieved=2, pages=1)
+        self.assertFalse(unknown.complete)
+        self.assertTrue(unknown.ok)
+        excess = Reconciliation(expected=1, retrieved=2, pages=1)
+        self.assertEqual(excess.as_dict()["excess"], 1)
+        self.assertFalse(excess.ok)
+
+    def test_walk_detects_inconsistent_pages_even_when_counts_match(self):
+        for last_id, total in (("W1", 2), ("W2", 3), ("W2", 2)):
+            pages = [
+                {"meta": {"count": 2, "next_cursor": "p2"}, "results": [{"id": "W1"}]},
+                {"meta": {"count": total}, "results": [{"id": last_id}]},
+            ]
+            output = io.StringIO()
+            with patch.object(paginate, "fetch", side_effect=pages), patch.object(paginate.time, "sleep"), \
+                    redirect_stdout(output), redirect_stderr(io.StringIO()):
+                args = ["--api", "openalex", "--query", "search=maps&api_key=PRIVATE", "--page-size", "1"]
+                valid = last_id == "W2" and total == 2
+                if valid:
+                    self.assertEqual(paginate.main(args), 0)
+                else:
+                    with self.assertRaises(SystemExit) as exc:
+                        paginate.main(args)
+                    self.assertEqual(exc.exception.code, 4)
+            self.assertNotIn("PRIVATE", output.getvalue())
+            result = json.loads(output.getvalue())
+            self.assertEqual(result["reconciliation"]["complete"], valid)
+            self.assertEqual(result["provenance"]["page_size"], 1)
+            self.assertIn("started_utc", result["provenance"])
+
     def test_api_parsers(self):
         rxiv_page = paginate._rxiv_parse(
             {"messages": [{"status": "ok", "total": 50, "count": 30}], "collection": [{"doi": "10.1/a"}] * 30},
@@ -249,6 +279,10 @@ class TestExtractMetadata(unittest.TestCase):
         self.assertIn("@misc{Vaswani2017Attention,", bib)
         self.assertIn("Attention with {GPT} and \\LaTeX", bib)
         self.assertIn("howpublished  = {arXiv:1706.03762}", bib)
+        self.assertIn("{770--778}", ex.metadata_to_bibtex({
+            "type": "doi", "entry_type": "inproceedings", "pages": "770-778",
+            "title": "Example", "year": "2016", "authors": "Example, A",
+        }))
 
         rate_resp = MagicMock(status_code=200, text="Rate exceeded.", content=b"Rate exceeded.")
         ex.session.get = MagicMock(return_value=rate_resp)
@@ -266,6 +300,37 @@ class TestExtractMetadata(unittest.TestCase):
         self.assertIsNotNone(meta)
         self.assertEqual(meta["title"], "Attention Is All You Need")
         self.assertEqual(meta["abstract"], "The dominant sequence models.")
+
+    def test_arxiv_enrichment_keeps_version_and_publication_separate(self):
+        xml = SAMPLE_ARXIV_XML.replace("<arxiv:primary_category",
+            "<arxiv:doi>10.1000/other</arxiv:doi><arxiv:journal_ref>Conf 2022</arxiv:journal_ref>"
+            "<arxiv:primary_category")
+        with tempfile.TemporaryDirectory() as tmp:
+            feed, results = Path(tmp) / "feed.xml", Path(tmp) / "results.json"
+            feed.write_text(xml, encoding="utf-8")
+            arxiv_atom.main([str(feed), "-o", str(results)])
+            self.assertEqual(extract_metadata.read_identifiers(str(results)), ["1706.03762v7"])
+        ex = extract_metadata.MetadataExtractor()
+        ex.session.get = MagicMock(return_value=MagicMock(status_code=200, text=xml, content=xml.encode()))
+        with redirect_stderr(io.StringIO()), patch.object(extract_metadata.time, "sleep"):
+            record = ex.extract_record("1706.03762")
+            self.assertEqual(record["doi"], "10.1000/other")
+            self.assertIn("1706.03762v7", record["bibtex"])
+            self.assertNotIn("10.1000/other", record["bibtex"])
+            self.assertIsNone(ex.extract_record("1706.03762v1"))
+
+    def test_crossref_doi_confirmation_and_collective_authors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            results = Path(tmp) / "crossref.json"
+            results.write_text('{"records":[{"DOI":"10.1000/a"}]}', encoding="utf-8")
+            self.assertEqual(extract_metadata.read_identifiers(str(results)), ["10.1000/a"])
+        ex = extract_metadata.MetadataExtractor()
+        response = MagicMock(status_code=200)
+        response.json.return_value = {"message": {"DOI": "10.1000/A", "author": [{"name": "A and B"}]}}
+        ex.session.get = MagicMock(return_value=response)
+        self.assertEqual(ex.extract_from_doi("10.1000/a")["authors"], "{A and B}")
+        with redirect_stderr(io.StringIO()):
+            self.assertIsNone(ex.extract_from_doi("10.1000/b"))
 
 
 if __name__ == "__main__":

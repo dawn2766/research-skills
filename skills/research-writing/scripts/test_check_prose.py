@@ -87,6 +87,18 @@ class TestNoFalsePositives(unittest.TestCase):
 
 
 class TestMasking(unittest.TestCase):
+    def test_inequalities_do_not_hide_prose(self):
+        text = "p < 0.05.\nIt is important to note that x > 3."
+        hits = sev(text, "warning")
+        self.assertEqual([(i["code"], i["line"]) for i in hits], [("opening_filler", 2)])
+        self.assertIn("opening_filler", codes("x<y. It is important to note that y>z."))
+
+    def test_markup_keeps_visible_text(self):
+        text = ('<span title="It is important to note that X">Visible</span>\n'
+                '<!-- It is important to note that X -->\n'
+                '<b>It is important to note that X.</b>')
+        self.assertEqual([i["line"] for i in sev(text, "warning")], [3])
+
     def test_verbatim_ignored(self):
         text = "\\begin{verbatim}\nIt is important to note that\n\\end{verbatim}"
         self.assertNotIn("opening_filler", codes(text))
@@ -108,6 +120,25 @@ class TestMasking(unittest.TestCase):
         # Unescaped 12.5% must not mask the rest of the line as a TeX comment.
         self.assertIn("opening_filler",
                       codes("Accuracy rises 12.5%, and it is important to note that X holds."))
+
+    def test_spaced_percent_preserves_prose(self):
+        for gap in (" ", "\u00a0", "\u202f"):
+            self.assertIn("opening_filler", codes(f"准确率为 95{gap}%。值得注意的是，结果有变化。"))
+
+    def test_markdown_and_tex_comments(self):
+        import subprocess
+        import tempfile
+        text = "A 95% It is worth noting that this is a comment.\n" \
+               "A 95\\% It is worth noting that this is visible.\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            for suffix, lines in ((".tex", [2]), (".md", [1, 2])):
+                path = Path(tmp) / ("paper" + suffix)
+                path.write_text(text, encoding="utf-8")
+                result = subprocess.run(
+                    [sys.executable, check_prose.__file__, str(path), "--format", "json"],
+                    encoding="utf-8", capture_output=True, check=True)
+                import json
+                self.assertEqual([i["line"] for i in json.loads(result.stdout)["issues"]], lines)
 
     def test_code_fence_ignored(self):
         text = "```\nIt is important to note that\n```"

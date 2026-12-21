@@ -58,7 +58,7 @@ Checks:
 - Does it prepare the reader for the method?
 - Are you citing famous papers that are not actually relevant? Cut them.
 
-If the closest work is unknown, say so rather than guessing. Get it via `research-search`; build the entries with `research-literature`.
+If the closest work is unknown, say so rather than guessing. For requested discovery or bibliography work, use `research-search` or `research-literature` when available.
 
 ## Method / Theory / Resource
 
@@ -86,12 +86,12 @@ Each part answers a question; a list of numbers answers nothing.
 | --- | --- |
 | Setup | What was compared, on what, with what protocol |
 | Main comparison | Is the claim true? |
-| Ablation | Does the named component cause the effect? |
+| Ablation | How does the outcome change under the specified intervention? |
 | Analysis | Why does it work, and where does it stop? |
 | Failure or boundary | What does the result not cover? |
 
 Checks:
-- Is every baseline strong, recent, and cited?
+- Are the baseline choices relevant, justified and traceable?
 - Is the protocol matched, and if not, is the difference explained?
 - Does every empirical claim trace to a specific table or figure?
 - Is a negative or null result reported honestly?
@@ -117,7 +117,7 @@ Do not turn an empirical observation into a general principle, and do not end wi
 
 ## Slides
 
-For slides, carry the paper's argument into 5–8 beats: question, gap, idea, mechanism, evidence, boundary. One idea per slide, the takeaway as the title. This skill writes the words and the beat structure; visual layout belongs to `paper-figures`, and assembling the deck is a separate layout task outside this family.
+Adapt the question, gap, idea, mechanism, evidence and limits to the requested audience and duration. Give each slide a specific takeaway. Use `paper-figures` for research graphics when available and a presentation workflow for deck production.
 
 ## Length Heuristics
 

@@ -2,230 +2,127 @@
 
 # Research Skills
 
-**给 AI agent 的科研循环：把「写论文」从文档流水线改成可证伪的研究流程。**
-
-研究有阶段，阶段有门槛，门槛不认文笔只认记录。
+**11 个可以独立使用的科研技能，一套可以从问题追溯到结论的项目账本。**
 
 **中文** · [English](README.en.md)
 
-[快速开始](#快速开始) · [设计](#设计) · [技能](#技能) · [命令](#流水线命令) · [安装](#安装) · [开发](#开发)
-
-Python 3.9+ · 核心零运行时依赖 · DeepSeek Harness / Claude Code / 任意支持 `SKILL.md` 的 agent
+[快速开始](#快速开始) · [选择技能](#选择技能) · [项目账本](#项目账本) · [安装与依赖](#安装与依赖) · [测试](#测试)
 
 </div>
 
----
-
-## 这是什么
-
-一组纯 Markdown 的 agent 技能，加一个用标准库写成的**项目状态机**。
-
-它解决的是 AI 辅助科研里最常见的失败模式：agent 很能写，于是「假设」被写成了「结论」，「跑过一次」被写成了「验证过」，而没人记得哪句话有证据。技能不是让 agent 写得更多，而是让它在证据不足时**拒绝往下走**。
-
-```
-intake → question → prior_art → gap → hypothesis → design → pilot → run
-                                    ↑                              ↓
-                                        （失败即回退）          analysis
-                                                                   ↓
-                              submit ← red_team ← write ← claim
-```
-
-十三个阶段，每个阶段只拥有**一个交付物**，且必须落到 `research.json` 里才能离开。这不是提示词里的君子协定——`advance` 会真的失败。
-
 ## 快速开始
 
-```bash
-git clone https://github.com/dawn2766/research-skills.git
-cd research-skills
-python scripts/install.py            # 安装到 ~/.agents/skills
-```
-
-在 agent 里说：
-
-> 帮我做一个关于「长视频生成时序一致性」的科研项目
-
-或直接进流水线：
-
-```
-/research-pipeline
-```
-
-先建账本，再逐阶段推进：
+在支持 `SKILL.md` 的智能体中使用。用 [skills CLI](https://skills.sh/) 全局安装到 Codex 和 GitHub Copilot 共用的技能目录。
 
 ```bash
-python -X utf8 skills/research-pipeline/scripts/research_state.py init my-paper \
-  --question "长视频在 >10s 段落上时序一致性为何崩塌" \
-  --falsifier "匹配协议下 >10s 段与 <=5s 段无显著差异" \
-  --scope "长视频生成 2024-2026"
-
-python -X utf8 skills/research-pipeline/scripts/research_state.py next my-paper
+npx skills add dawn2766/research-skills -g -a codex github-copilot -y
 ```
 
-`next` 永远告诉你现在该干什么、缺哪条记录、该跑哪条命令。
+在新会话中直接描述任务，或明确指定技能。下面的请求都可以单独完成。
 
-## 设计
+> **查证据**　用 `$research-core` 核对摘要里的 3 个数字，逐项标出原表、数据划分、单位和差异。只审计，不改稿。
 
-四条原则，全部由代码或测试保证，而不是由 prose 保证。
+> **解读结果**　用 `$research-experiments` 判断准确率从 80% 到 84% 是否达到预注册的 5 个百分点目标。配对差的 95% 区间是 [1, 7] 个百分点。
 
-**1. 门槛认记录，不认自信。** 每个阶段有一个门，检查该阶段的交付物是否在账本里。门通过只代表「记录存在」，从不代表「科学正确」——这句限定出现在每一次 `gate`、`check` 和 `STATE.md` 输出里，防止把「过了门」误报成「工作可靠」。
+> **推进项目**　用 `$research-pipeline` 在当前工作区建立长视频一致性项目，推进到实验设计。实验预算两小时，先不要启动训练。
 
-**2. 预注册是承重墙。** 在跑大规模实验**之前**，决策规则必须先落盘：
+第二个例子中，观察到的提升是 **4 个百分点**，相对提升是 **5%**。区间整体高于零，但跨过 5 个百分点。若预注册要求区间下限至少为 5，就不能声称达标。这个区别会影响实验结论、图表标注、摘要和审稿回复。
 
-```bash
-python -X utf8 skills/research-pipeline/scripts/research_state.py prereg add my-paper \
-  --prediction "换用可外推编码后 >10s 段提升 >=5%" \
-  --decision-rule "supported 当且仅当配对 bootstrap 95% CI 排除 0"
-```
+## 选择技能
 
-缺 `--prediction` 或 `--decision-rule` 会被直接拒绝：一条任何结果都推翻不了的预注册不是实验。
+按需要交付的结果选主技能。一次检索、翻译、制图或审稿可以直接完成。需要跨阶段推进、项目续接或持续记录决策时再启用账本。
 
-跑完之后比对。`matched no` 不是项目失败，它是你能产出的最有价值的记录——前提是规则没在看完数字后被人改过。
-
-**3. 断言必须带证据。** `claim set --status supported` 不带 evidence 会被直接拒绝（exit 2）；`retired` 也一样，撤回的主张仍要留下撤回了什么。写进正文的主张若仍是 `proposed`，`check` 报 blocking。
-
-**4. 回退要有理由。** `back --reason` 必填，已知的回退边（例如「分析阶段发现混淆变量 → 回设计」）会被自动识别并标注。项目的 `history` 就是防篡改的过程记录。
-
-跳过阶段同样要理由：`advance` 拒绝跨过任何阶段，`--force` 会把它记成未经核验的转移，并写明跳过了哪些阶段。
-
-### 自主性是有预算的，不是放任
-
-`skills/research-pipeline/references/autonomy.md` 定义三档：**Assist**（默认，做用户要的那一步）、**Drive**（在一个阶段内连续推进，每步记账）、**Sweep**（带 kill criteria 和预算跑完一个分支）。
-
-停止规则写死五条，最关键的一条：
-
-> **连续两轮迭代没有产生新的账本记录就停。** 没有记录的工作不是推进，是漂移。
-
-同时最多三个探索分支处于 open，第四个被拒绝——分支没有上限，预算就不是预算。
-
-## 技能
-
-| 技能 | 职责 | 负责阶段 |
+| 想解决的问题 | 主技能 | 输出 |
 | --- | --- | --- |
-| **`research-pipeline`** | 账本、阶段门、自主性契约、编排 | 全部（入口） |
-| **`research-core`** | 证据四级制、范围授权、路由表、CCF venue map | 全局契约, claim |
-| `research-ideation` | 判断 idea 值不值得做，把它磨成可检验的 claim | question, hypothesis |
-| `research-search` | OpenAlex/arXiv/Crossref/S2 检索与验证，记录 provenance | prior_art, gap |
-| `research-experiments` | 设计对照、预注册、跑、解读；守住可比性 | design, pilot, run, analysis |
-| `research-literature` | DOI→BibTeX、去重、引用校验、claim–citation 审计 | write |
-| `research-writing` | 从材料写正文，不发明证据 | write |
-| `research-review` | 分级评审：这稿能活过审稿吗 | red_team |
-| `research-rebuttal` | 意见台账、回复信、修订计划 | red_team, write |
-| `venue-compliance` | 按目标会议当年官方规则核对投稿包（含 139 套模板） | submit |
-| `paper-figures` | 出版级图、表、方法图 | write |
+| 接着上次的项目做什么？ | [research-pipeline](skills/research-pipeline/SKILL.md) | 当前阶段、缺口、决策和下一步 |
+| 数字能对上吗？这篇引用支持原句吗？ | [research-core](skills/research-core/SKILL.md) | 逐条证据、来源定位、冲突和可支持的范围 |
+| 这个方向值得做吗？ | [research-ideation](skills/research-ideation/SKILL.md) | 可检验问题、竞争解释和低成本验证 |
+| 与最近的工作有何区别？ | [research-search](skills/research-search/SKILL.md) | 可追溯检索、论文版本、覆盖边界和研究空白 |
+| DOI、引文编号和文献库怎么整理？ | [research-literature](skills/research-literature/SKILL.md) | BibTeX、引文清单、缺失和重复项 |
+| 如何设计、复现和解释实验？ | [research-experiments](skills/research-experiments/SKILL.md) | 对照、协议、代码、实测结果和不确定性 |
+| 如何从现有材料写论文？ | [research-writing](skills/research-writing/SKILL.md) | 章节、整稿、翻译、压缩或结果待填稿 |
+| 怎样准确展示结果和方法？ | [paper-figures](skills/paper-figures/SKILL.md) | 图、表、方法图及可复现的源文件 |
+| 哪些问题会影响论文结论？ | [research-review](skills/research-review/SKILL.md) | 按影响排序的审稿意见、定位和最小修复建议 |
+| 如何逐条回应审稿人？ | [research-rebuttal](skills/research-rebuttal/SKILL.md) | 回复信、修订记录和未决问题 |
+| 投稿包是否满足本届规则？ | [venue-compliance](skills/venue-compliance/SKILL.md) | 规则来源、文件检查、违规与待核实项 |
 
-单个技能可独立使用：只想查文献就只加载 `research-search`，不装流水线也能跑。**跨阶段或要 agent 自主推进时，才需要 `research-pipeline`。**
+例如，“找论文并生成 BibTeX”可组合检索和文献整理。若还要判断某句主张是否成立，再核对原文。DOI 能解析只说明找到了记录。
+
+## 项目账本
+
+以下命令在仓库根目录运行。全局安装后，可将脚本路径换成 `~/.agents/skills/research-pipeline/scripts/research_state.py` 对应的绝对路径。项目应放在自己的工作区。
+
+```bash
+python -X utf8 skills/research-pipeline/scripts/research_state.py init my-paper --question "新编码能否把长视频主体一致性提高至少 5 个百分点？" --scope "固定生成协议，时长超过 10 秒" --falsifier "配对差的 95% 区间上限低于 5 个百分点"
+python -X utf8 skills/research-pipeline/scripts/research_state.py next my-paper
+python -X utf8 skills/research-pipeline/scripts/research_state.py advance my-paper --to question
+```
+
+```text
+intake → question → prior_art → gap → hypothesis → design → pilot
+                                                               ↓
+submit ← red_team ← write ← claim ← analysis ← run ─────────────┘
+```
+
+**推进与回退**　`advance` 检查当前阶段的交付记录。最新试跑结果为 `revise` 或 `kill` 时，正常推进会被阻止。用 `back --to ... --reason ...` 回退后，受影响的旧记录保留供追溯，需要重新核对。对确实不适用的阶段，用 `--force --note "原因"` 记录跳过范围。无说明的强制跳转会被 `check` 标记。
+
+**预测与结论**　在正式运行前通过 `prereg add` 记录预测和判定规则。记录全部正式运行后再用 `prereg compare` 比对。用 `claim add` 或 `claim set` 的 `--prereg P1` 关联必要预测。只有关联的预测都记录为 `matched=yes`，且有证据定位时，才能标为 `supported`。未达标时区分反驳、证据不足与适用范围受限。没有显式关联的主张仍需人工比对。
+
+**续接与权限**　`research.json` 保存实际记录，`STATE.md` 是自动生成的摘要。续接时读摘要，再运行 `next`、`check` 和 `gate`。摘要过期可用 `show --json` 查看原始记录。一次只用一个进程写账本。脚本限制同时开放的探索分支为 3 个，预算和停止条件由智能体按[自主工作约定](skills/research-pipeline/references/autonomy.md)执行。
+
+**验证边界**　程序能检查记录是否存在、状态是否一致。科学推断、来源真实性、实际观察时间和投稿规则需要另行检查。账本是可编辑的本地文件。通过阶段检查不会启动实验或提交论文。
+
+[完整命令与旧账本续接](skills/research-pipeline/references/state.md) · [可逐条运行的合成案例](docs/WALKTHROUGH.md) · [设计依据](docs/DESIGN.md)
+
+## 安装与依赖
+
+通过 CLI 单独安装一项也可以。
+
+```bash
+npx skills add dawn2766/research-skills -g -a codex -s research-search -y
+```
+
+从本地仓库安装可用以下命令。默认复制到 `~/.agents/skills`，已存在的目录会跳过。更新时先保存自定义修改，`--force` 会替换同名安装。
+
+```bash
+python scripts/install.py --list
+python scripts/install.py --check
+python scripts/install.py
+python scripts/install.py --dest /path/to/skills
+python scripts/install.py --link
+python scripts/install.py --uninstall
+```
+
+| 用途 | 依赖 |
+| --- | --- |
+| 项目账本、安装器、本地引文和文风检查、模板还原 | Python 3.9+ 标准库 |
+| `extract_metadata.py`、`doi_to_bibtex.py`、`validate_citations.py --check-dois` | `requests`，查询外部记录时需联网 |
+| `plot_figure.py` | `matplotlib`、`pandas`，中文图需本机有可用字体 |
+| 编译并检查论文 PDF | 对应的 LaTeX 工具链，按需使用 `pdfinfo`、`pdftotext` 等 |
 
 ### 会议模板
 
-`venue-compliance` 自带 139 套会议模板。多数会议共用同一批出版方文件（`acmart.cls`、`IEEEtran.cls`、`llncs.cls` 等），这些字节只在 `assets/templates/_shared/` 存一份，各会议目录里是首行为 `# Identical to _shared/<hash>.<ext>` 的三行指针文件。用之前必须解引用：
+[模板缓存](skills/venue-compliance/assets/templates/README.md)包含 139 个会议或出版方目录，来源包括官方、出版方及社区。库中 781 个指针共享底层文件。将所选目录还原到模板库外的新目录或空目录，再对照目标年份、赛道和投稿阶段的官方要求。
 
 ```bash
-python skills/venue-compliance/assets/templates/resolve_pointers.py CVPR my_paper
+python skills/venue-compliance/assets/templates/resolve_pointers.py CVPR work/cvpr-kit
 ```
 
-它按 `_shared/MANIFEST.json`（权威来源）把 781 个指针全部还原成真实字节，覆盖任意扩展名与嵌套子目录，而不只是 glob 几种后缀。直接复制指针文件会得到一段注释而不是 LaTeX 类，编译时报一个看不懂的错。
+还原器会检查映射和校验和。**缓存的 ICCV 示例实际标注 CVPR 2026**，不能凭目录名确认模板适用性。不要把指针直接复制进稿件目录。
 
-## 流水线命令
-
-全部通过 `python -X utf8 skills/research-pipeline/scripts/research_state.py`，纯标准库。
+## 测试
 
 ```bash
-init        创建一个项目账本
-next        现在该做什么（含可复制的命令）
-gate        当前阶段的门，逐条列出缺什么
-advance     推进到下一阶段，门不过或跳阶段就拒绝
-back        回退，必须给理由
-check       账本不变量检查（断言无证据、分支无 kill criteria…）
-show        人读的进度摘要 + 最近转移
-
-claim add / set / list      主张与证据
-prereg add / compare        预注册预测与比对
-branch add / set            探索分支（最多三个 open）
-run --phase pilot|full      实验记录（命令 + seed，保证可复现）
-decision / artifact         记录取舍与产出文件
-review / venue / checklist  评审轮次与投稿检查
-```
-
-`STATE.md` 每次写入自动重新生成，是**唯一**的续接入口——上下文被压缩后读它，而不是回忆。
-
-完整参考：[`skills/research-pipeline/references/state.md`](skills/research-pipeline/references/state.md)
-完整弧线示例：[`docs/WALKTHROUGH.md`](docs/WALKTHROUGH.md)
-
-## 安装
-
-### 通过 `skills` CLI 安装
-
-```bash
-npx skills add dawn2766/research-skills -g -y
-```
-
-### 脚本安装（本地仓库）
-
-```bash
-python scripts/install.py                       # 复制到 ~/.agents/skills
-python scripts/install.py --link                # 符号链接，改代码即时生效（开发用）
-python scripts/install.py --dest /path/to/skills  # 装到指定技能根
-python scripts/install.py --list                # 只看不装
-python scripts/install.py --uninstall           # 卸载
-```
-
-`--check` 会验证每个技能能否被加载：frontmatter 存在、`name` 与目录名一致、description 不超过目录显示上限。装之前就发现问题，而不是装完发现技能不被选中。
-
-部分 harness 会截断过长的 description，触发词被切掉后技能就不再被路由到。上限因 harness 而异，用 `--desc-cap` 指定（默认 500；`0` 关闭检查）：
-
-```bash
-python scripts/install.py --check --desc-cap 1024
-```
-
-### 手动安装
-
-技能就是普通目录，复制到 agent 扫描的技能根即可：
-
-```bash
-cp -r skills/research-* skills/venue-compliance skills/paper-figures ~/.agents/skills/
-```
-
-技能根因 harness 而异，常见的是项目级 `<project>/.agents/skills` 与用户级 `~/.agents/skills`；DeepSeek Harness 还会扫描 `.dsh/skills` 与 `~/.dsh/skills`，按以下优先级命中：项目 `.dsh/skills` → 项目 `.agents/skills` → 用户 `~/.dsh/skills` → 用户 `~/.agents/skills`。
-
-### 依赖
-
-| 组件 | 需求 |
-| --- | --- |
-| 账本、安装器、测试 | **Python 3.9+，仅标准库** |
-| `research-search` | `requests`（仅 `extract_metadata.py`，且每次调用都需要——它在模块级导入） |
-| `research-literature` | `requests`（仅 `doi_to_bibtex.py`、`validate_citations.py`） |
-| `venue-compliance` | LaTeX 工具链（`xelatex`/`latexmk`）、`pdfinfo`/`pdftotext`，仅在真正编译 PDF 时需要 |
-| `paper-figures` | `matplotlib` + `pandas`（仅 `plot_figure.py`） |
-
-## 开发
-
-```bash
-python scripts/test_all.py           # 全部测试
+python scripts/install.py --check
+python scripts/test_all.py
 python scripts/test_all.py -v
-python scripts/test_all.py pipeline  # 只跑路径匹配的
+python scripts/test_all.py pipeline
 ```
 
-测试覆盖状态机、文献工具、prose 检查器，以及 `docs/WALKTHROUGH.md` 里那条完整研究弧线——包括一个刻意设计的**失败场景**：预注册预测未达标 → 初稿仍按 supported 写 → 审稿人抓到 blocking → 回退重判为 `contradicted` → 以否定结果定稿。这条路径是真实科研里最容易被粉饰的地方，现在它被代码挡住。
+安装器检查技能名称、描述长度和清单，默认描述上限为 500 个字符，可用 `--desc-cap` 调整。测试涵盖安装后跨目录调用、研究流程回退、文献工具、图表和模板，并在临时工作区逐条重放示例。完整测试需要安装上表中的 Python 可选依赖。缺少依赖时相关用例会跳过。
 
-`docs/WALKTHROUGH.md` 里的每条命令都由测试逐条重放并校验退出码，文档与工具不会各自漂移。
+[提示词场景评估](docs/EVALUATION.md)记录 11 个技能的选用与作答验收标准，可用于新模型或新版本的人工复测。
 
-```
-skills/<name>/SKILL.md        技能定义（frontmatter + 指令）
-skills/<name>/references/     按需加载的详细文档
-skills/<name>/scripts/        可执行部分（标准库优先）
-skills/<name>/assets/         随技能分发的数据（会议模板、示例卡）
-skills/venue-compliance/
-  assets/templates/_shared/   去重后的共用字节 + MANIFEST.json
-  assets/templates/resolve_pointers.py  把指针还原成真实文件
-scripts/install.py            安装器
-scripts/test_all.py           测试入口
-manifest.json                 技能清单与阶段映射
-```
+## 许可
 
-改动技能后请跑 `install.py --check` 与 `test_all.py`。`test_all.py` 会自动发现各技能 `scripts/` 下的 `test_*.py`，所以新增回归测试不需要改它。
-
-## License
-
-MIT，见 [LICENSE](LICENSE)。
-
-`skills/venue-compliance/assets/templates/` 下的会议模板来自各会议官方，版权归各自发布方，按原许可使用（见各目录内 LICENSE/README）。本仓库仅作分发缓存，不改变其授权。
+本项目采用 [MIT 许可](LICENSE)。第三方模板归各自权利人所有，使用及再分发前请核对原许可。

@@ -13,11 +13,14 @@ import unicodedata
 from collections import OrderedDict
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
+from urllib.parse import unquote, urlsplit
 
 __all__ = [
     "FIELD_ORDER",
     "citation_key",
     "format_pages",
+    "normalize_doi",
+    "normalize_authors",
     "protect_title",
     "parse_bibtex",
     "parse_bibtex_document",
@@ -170,6 +173,34 @@ class _Macro(str):
     """
 
 
+def normalize_doi(value: str) -> str:
+    """Strip resolver decoration while preserving literal # and ? in bare DOIs."""
+    if isinstance(value, _Macro):
+        return value
+    value = re.sub(r"^doi:\s*", "", value.strip(), flags=re.I)
+    if re.match(r"^https?://(?:dx\.)?doi\.org/", value, re.I):
+        value = unquote(urlsplit(value).path.lstrip("/"))
+    return value.strip()
+
+
+def normalize_authors(value: str) -> str:
+    """Only top-level separators divide names. Preserve group names and TeX."""
+    if isinstance(value, _Macro):
+        return value
+    depth = 0
+    result = []
+    for i, ch in enumerate(value):
+        if i == 0 or value[i-1] != "\\":
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+            elif depth == 0 and (ch == ";" or (ch == "&" and value[i-1:i+2] == " & ")):
+                ch = " and "
+        result.append(ch)
+    return " ".join("".join(result).split())
+
+
 def _scan_blocks(text: str) -> List[Tuple[str, str, str, int, int, bool]]:
     """Every `@type{...}` / `@type(...)` block as (type, body, raw, start, end, closed).
 
@@ -218,19 +249,25 @@ def _split_entries(text: str) -> List[Tuple[str, str, str]]:
     return out
 
 
-def _parse_fields(body: str) -> "OrderedDict[str, str]":
+def _parse_fields(body: str, *, strict: bool = False) -> "OrderedDict[str, str]":
     """Parse `name = {value}` / `name = "value"` / `name = number` pairs."""
     fields: "OrderedDict[str, str]" = OrderedDict()
     i, n = 0, len(body)
     while i < n:
         while i < n and body[i] in ", \t\r\n":
             i += 1
+        if i == n:
+            break
         m = re.match(r"([A-Za-z][A-Za-z0-9_\-]*)\s*=\s*", body[i:])
         if not m:
+            if strict:
+                raise ValueError("unsupported field syntax")
             i += 1
             continue
         name = m.group(1).lower()
         i += m.end()
+        if strict and (name in fields or i >= n):
+            raise ValueError("duplicate or incomplete field")
         if i >= n:
             break
         ch = body[i]
@@ -242,6 +279,8 @@ def _parse_fields(body: str) -> "OrderedDict[str, str]":
                 elif body[j] == "}":
                     depth -= 1
                 j += 1
+            if strict and depth:
+                raise ValueError("unbalanced braces")
             value = body[i + 1: j - 1]
             i = j
         elif ch == '"':
@@ -257,6 +296,8 @@ def _parse_fields(body: str) -> "OrderedDict[str, str]":
                 elif body[j] == '"' and depth == 0:
                     break
                 j += 1
+            if strict and j == n:
+                raise ValueError("unclosed quote")
             value = body[i + 1: j]
             i = j + 1
         else:
@@ -264,8 +305,12 @@ def _parse_fields(body: str) -> "OrderedDict[str, str]":
             while j < n and body[j] not in ",\n":
                 j += 1
             bare = body[i:j].strip()
+            if strict and not (bare.isidentifier() or bare.isdigit()):
+                raise ValueError("unsupported bare value or concatenation")
             value = _Macro(bare) if bare.isidentifier() else bare
             i = j
+        if strict and body[i:].lstrip() and not body[i:].lstrip().startswith(","):
+            raise ValueError("unsupported concatenation or missing comma")
         normalized = re.sub(r"\s+", " ", value).strip()
         fields[name] = _Macro(normalized) if isinstance(value, _Macro) else normalized
     return fields
@@ -317,6 +362,8 @@ def parse_bibtex_document(text: str) -> Tuple[List[Dict], List[str], List[str]]:
         gap = text[prev_end:start]
         if "@" in gap:
             dropped.append(_snippet(gap))
+        elif gap.strip():
+            preserved.append(gap.strip())
         prev_end = end
         if not closed:
             dropped.append(_snippet(raw))
@@ -325,13 +372,19 @@ def parse_bibtex_document(text: str) -> Tuple[List[Dict], List[str], List[str]]:
         else:
             head = _ENTRY_HEAD.match(body)
             if not head:
-                preserved.append(raw.strip())
+                dropped.append(_snippet(raw))
             else:
-                entries.append({"key": head.group(1), "type": etype.lower(),
-                                "fields": _parse_fields(body[head.end():])})
+                try:
+                    fields = _parse_fields(body[head.end():], strict=True)
+                except ValueError as error:
+                    dropped.append(f"{_snippet(raw)} ({error})")
+                    continue
+                entries.append({"key": head.group(1), "type": etype.lower(), "fields": fields})
     tail = text[prev_end:]
     if "@" in tail:
         dropped.append(_snippet(tail))
+    elif tail.strip():
+        preserved.append(tail.strip())
     return entries, preserved, dropped
 
 

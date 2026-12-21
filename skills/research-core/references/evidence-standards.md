@@ -1,70 +1,39 @@
-# Evidence Standards
+# Evidence audit
 
-Load when auditing claims, reconciling conflicting numbers, or verifying citations. Read-only by default: an audit reports, it does not rewrite.
+## Trace the claim
 
-## Claim Triage
+Start with the exact sentence, its location and its intended scope. Split it into checkable parts. For each, locate the relevant run, table, proof step, dataset version or passage. Record the source version, locator, evidence stage and inference. A search result, an abstract and a full methods section support different levels of detail.
 
-For each claim in scope, record: the claim, its stage, and where it is supported.
+When sources disagree, identify which one addresses each question. A protocol describes intent. A run configuration and log describe execution. A results table may aggregate several runs. Prefer evidence tied to the specific observation, check for corrections, and keep alternatives visible if no source settles the discrepancy. A newer filename alone carries little weight.
 
-| Stage | Test | If it fails |
-| --- | --- | --- |
-| `supplied` | The user's material states it | Downgrade to `unknown`; report the gap |
-| `verified` | A named, checkable source states it | Cannot assert as fact |
-| `proposed` | Introduced as design, hypothesis, or plan | Must be worded as proposal |
-| `unknown` | — | Leave blank, do not fill |
+## Reconcile measurements
 
-A claim that moves from `proposed` to `verified` by rephrasing alone is a finding.
+- Match the metric definition, direction, unit, denominator and aggregation. Check task, population, data version, split, preprocessing and exclusions.
+- Identify the comparison, baseline configuration, tuning budget and evaluation procedure. Distinguish published values from local reruns. Check run count, selection rule and the unit over which uncertainty was estimated.
+- Recompute differences from unrounded inputs when available. Report rounding limits. Keep failed, missing, zero and inapplicable outcomes distinct. State the missing-data rule and effective sample size for any partial aggregate.
+- Trace the result through the abstract, body, captions, tables, appendix and conclusion within scope. Check that the wording preserves the comparison direction and uncertainty.
 
-## Number Identity
+Example — accuracy rose from 80% to 84% on the same split. The change is **4 percentage points**, or **5% relative** to 80%. Those numbers alone give neither a significance test nor a result on another split. If the split differs, report the two measurements separately.
 
-A number is evidence only with its full identity. Check each of these; a missing one is a finding.
+## Check citations
 
-- **What** — the metric, and its direction (higher-is-better or lower-is-better).
-- **Where** — dataset, split, version, preprocessing.
-- **How much** — sample size, run count, seed aggregation (mean? max? single run?).
-- **Compared to what** — the exact baseline configuration, under a matched protocol.
-- **Scope** — what the number does not cover.
+For a large manuscript, use a citation inventory from `research-literature` if available. Inspect included files and the rendered bibliography where numbering matters. For one sentence go straight to the source.
 
-Common defects:
+1. Resolve the work and version. Verify title, authors, year, venue, identifier and any correction or withdrawal relevant to the result.
+2. Read the passage with its assumptions, comparison and limits. For grouped references, map each to the clause it supports. Check attribution to original sources for borrowed data, methods and metrics.
+3. Record support for the **sentence** separately from identity checks and evidence provenance.
 
-- Delta quoted without the baseline's absolute value.
-- Best-of-N compared to single-run baseline.
-- Better score on a different split presented as a fair comparison.
-- Rounded value whose precision exceeds the measurement.
-- `N/A`, `0`, missing, and failed shown as the same cell.
-- Aggregate computed over rows that include unknown values.
-
-## Citation Verification
-
-For each citation in scope:
-
-1. Does the cited work exist, and do the authors, venue, and year match? Prefer DOI or arXiv ID over title matching; titles collide and get truncated.
-2. Does the cited work actually say what the sentence claims? A citation that supports a weaker statement than the sentence asserts is a finding, not a pass.
-3. Is the attribution form right? `Prior work studies X` needs a source that studies X, not one that mentions it.
-4. Is the closest competitor cited and named, not buried in a list?
-5. Are there missing citations where the text borrows a mechanism, dataset, or metric?
-
-When the user supplies a `.bib`, also check: duplicate keys, entries with no matching citation, citations with no entry, and field-level errors that break compilation.
-
-## Internal Consistency
-
-Cross-check the same fact across every place it appears: abstract, contributions, body, captions, tables, appendix, conclusion.
-
-- Same entity, same name everywhere.
-- Same number, same precision and units everywhere.
-- Training inputs never described as test inputs.
-- A claim in the conclusion no stronger than the evidence in the body.
-- Caption values agreeing with the table values.
-
-## Audit Output
-
-Report findings, then stop. Do not repair unless asked.
-
-| Severity | Meaning |
+| Support | Interpretation |
 | --- | --- |
-| Blocking | Claim is unsupported, contradicted, or fabricated; must not ship |
-| Major | Misleading or unfair; needs a fix before submission |
-| Minor | Imprecise, inconsistent, or unclear sourcing |
-| Note | Worth checking; not clearly a defect |
+| `supported` | The inspected source supports the entire claim at the stated strength. |
+| `partly` | Some clauses or a narrower scope hold. Name the unsupported extension. |
+| `unsupported` | The inspected material fails to substantiate the assertion or conflicts with it. Distinguish absence from direct contradiction. |
+| `unread` | The relevant source or passage could not be checked. State what remains to inspect. |
 
-Each finding: location, the claim as written, why it fails, the evidence status, and the smallest correct fix. If a claim is fine, do not list it. If everything is fine, say so in one line. The severity follows the evidence: do not soften a blocking finding to be agreeable, and do not raise one to seem rigorous.
+An observational study reporting an association may support the association clause in a mixed sentence. A claim of causation alone is unsupported by that association. A DOI that resolves to a paywalled article can establish identity while the claimed mechanism remains unread.
+
+## Report
+
+Lead with the highest-impact issue. For each material finding give the manuscript location, disputed claim, source locator, evidence and smallest remedy. Describe what remains valid. Separate a central contradiction or unsupported headline claim (blocking) from material scope or protocol errors (major), local inaccuracies (minor) and checks still open. An inaccessible source leaves uncertainty about support. Do not call it fabricated.
+
+State the coverage and outstanding checks. Provide a complete ledger when requested. Otherwise omit routine passing rows. Keep the original files unchanged for an audit-only request.

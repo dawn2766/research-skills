@@ -143,10 +143,10 @@ def collapse_ws(text: str | None) -> str:
 class Reconciliation:
     """Expected versus retrieved, and *why* they differ when they do.
 
-    Three outcomes, deliberately not collapsed into one boolean:
+    Track whether the walk is consistent separately from whether it is complete.
 
     `complete`
-        The API said it was done and the counts agree. Nothing to caveat.
+        The API reported a total and counts agree for this query.
 
     `stopped_at_limit`
         A `--max-records` / `--max-calls` bound was reached. The result is
@@ -170,20 +170,21 @@ class Reconciliation:
     pages: int = 0
     stopped_at_limit: bool = False
     notes: list[str] = field(default_factory=list)
+    inconsistent: bool = False
 
     @property
     def complete(self) -> bool:
         """Did the walk retrieve everything the API said exists?"""
-        if self.stopped_at_limit:
-            return False
-        if self.expected is None:
-            return True
-        return self.retrieved == self.expected
+        return (not self.stopped_at_limit and not self.inconsistent
+                and self.expected is not None and self.retrieved == self.expected)
 
     @property
     def ok(self) -> bool:
-        """Is the shortfall explained? False only when records went missing."""
-        return self.complete or self.stopped_at_limit
+        """A missing total is inconclusive. An inconsistent total is an error."""
+        return not self.inconsistent and (
+            self.expected is None or self.retrieved == self.expected
+            or (self.stopped_at_limit and self.retrieved < self.expected)
+        )
 
     def note(self, message: str) -> None:
         self.notes.append(message)
@@ -194,13 +195,16 @@ class Reconciliation:
             "retrieved_total": self.retrieved,
             "pages_fetched": self.pages,
             "complete": self.complete,
+            "consistent": self.ok,
             "stopped_at_limit": self.stopped_at_limit,
         }
         if self.expected is None:
             summary["expected_total_note"] = (
                 "endpoint reports no total; retrieved_total is all that can be asserted"
             )
-        elif self.retrieved != self.expected:
+        elif self.retrieved > self.expected:
+            summary["excess"] = self.retrieved - self.expected
+        elif self.retrieved < self.expected:
             summary["shortfall"] = self.expected - self.retrieved
             summary["shortfall_reason"] = (
                 "bounded by --max-records/--max-calls; raise the bound to continue"

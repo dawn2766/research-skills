@@ -1,98 +1,48 @@
 ---
 name: research-review
-description: "Review a research manuscript and say whether it will survive review: hard flaws, whether the conclusions hold, submission readiness, and version comparison. Returns a structured, severity-ranked review. Does not rewrite the paper — requested prose edits belong to research-writing; judging an idea before the work exists belongs to research-ideation."
+description: "Review a research manuscript, excerpt or revision for scientific soundness and submission readiness (论文审稿、预审、退稿风险、版本对比). Give prioritized findings. Use research-rebuttal for author responses and research-writing for prose edits."
 metadata:
   family: research
-  requires: research-core
   pipeline_stages: red_team
 ---
 
-# Paper Review
+# Manuscript Review
 
-Load `research-core` first. A review diagnoses; it does not edit. If the user asked for both, review first, then hand the accepted findings to `research-writing`.
+Review the supplied version against its actual contribution and the requested scope. Leave the manuscript unchanged unless editing is also requested. For an excerpt, identify what the excerpt establishes and which questions require the rest of the paper. Do not infer omissions in unseen sections.
 
-## 1. Read Before Judging
+## Test the argument
 
-Read the whole manuscript once at speed for the argument, then again against the details. Do not review from the abstract and figures.
+Reconstruct the central claim in its strongest fair form. Trace each important clause to the supporting passage, table, figure, theorem or dataset. For a full review inspect the methods, results, appendix and limitations as available. Check whether the conclusion would survive the most plausible alternative explanation.
 
-Establish: the claim being made, the evidence for it, and the audience the venue serves. A paper that answers a small question well is not weaker than one that attempts a large question badly.
+| Contribution | Checks that can change the verdict |
+| --- | --- |
+| Empirical method | Appropriate baselines, matched tuning and selection, leakage, independent units, run variability, mechanism controls, scope of generalization |
+| Measurement or resource | Sampling frame, construct validity, annotation quality, licensing, missing cases and who is represented |
+| Theory | Quantifiers, assumptions, boundary cases, proof dependencies and whether the stated result follows |
+| System | Workload realism, reference implementation, end-to-end cost and quality under comparable conditions |
+| Human or qualitative study | Recruitment, ethics, analysis procedure, uncertainty, counterexamples and transfer limits |
 
-## 2. What To Judge
+Compare the claimed contribution with the closest work actually checked. State limits of novelty assessment when prior art cannot be inspected. A comparison against an older method can support a narrow result. Claiming leadership over current methods needs stronger coverage.
 
-Work through these in order; earlier items dominate the verdict.
+Use `research-core` for a detailed evidence audit when available. Distinguish conflicting data, missing evidence, and material you could not access. For writing, check consistency of terminology and numbers, whether the reader can reconstruct the method and whether the abstract delivers the same claim as the evidence.
 
-| Level | Question | Fails when |
-| --- | --- | --- |
-| Claim | Is there one identifiable contribution? | The paper does three unrelated things, or the real contribution is unstated |
-| Novelty | Does the mechanism differ from the closest work? | The difference is a recombination with no stated reason it works |
-| Evidence | Does the evidence support the claim at its stated strength? | Claim outruns the experiment; baseline is weak; protocol unmatched |
-| Soundness | Are the method and analysis correct? | Hidden assumption, broken ablation, unstated leakage |
-| Significance | Does anyone's decision change? | Result is true but uninteresting |
-| Clarity | Can the argument be followed? | Reader cannot reconstruct the method or find the evidence |
-| Completeness | Is what is needed to reproduce present? | Missing data, hyperparameters, or evaluation definition |
+## Deliver a review the author can act on
 
-## 3. Evidence Checks That Matter Most
-
-Rejections trace to these far more often than to prose quality; check them first.
-
-- **Claim–evidence match.** For each headline claim, name the table, figure, or theorem that supports it. If none, that is the blocking finding.
-- **Baseline strength.** Is the strongest available baseline present, recent, and cited? A weak baseline invalidates the comparison, not just weakens it.
-- **Protocol.** Matched data, split, budget, and evaluation code. If not matched, does the paper say so?
-- **Ablation logic.** Does removing the component actually isolate it? Is a retrained ablation being used to claim a mechanism?
-- **Variance.** Single-run differences reported as gains?
-- **Scope honesty.** Does the conclusion claim more than the evaluated setting?
-- **Novelty against recent work.** If the closest competitor is missing, flag it as unresolved rather than assuming it does not exist.
-
-Auditing numbers and citations against sources belongs to `research-core`'s evidence standards; apply them, and report findings here in review form.
-
-## 4. Writing Review
-
-Only after the scientific assessment. Judge whether the prose serves the argument:
-
-- Does the abstract state the contribution, and does the body deliver it?
-- Is the closest competitor named and differentiated?
-- Can the method be reconstructed from the text?
-- Is each experiment reported as an answer to a question, or as a list of numbers?
-- Are claims stated at the strength the evidence supports — neither inflated nor needlessly hedged?
-- Is terminology consistent, and are numbers consistent across abstract, body, tables, and conclusion?
-
-Report writing problems as diagnostic findings with the location. Do not supply rewritten paragraphs unless the user asks for them separately.
-
-## 5. Output
-
-Return a review, not a summary of the paper.
-
-**1. One-paragraph verdict.** The contribution as you understand it, and whether it holds.
-
-**2. Strengths that matter.** Two to four, specific. Not `well written`.
-
-**3. Findings**, severity-ranked:
+Lead with the verdict and decisive reason, or the findings first if requested. Identify strengths worth preserving. Order findings by impact and give each a **location, observed evidence, consequence and smallest effective remedy**. When requesting an experiment, state which decision it would change and whether narrowing the claim would also suffice.
 
 | Severity | Meaning |
 | --- | --- |
-| Blocking | The central claim is unsupported or wrong; must be fixed before submission |
-| Major | Significantly weakens the paper; reviewers will raise it |
-| Minor | Should be fixed; unlikely to change the decision |
-| Note | Worth the authors' consideration |
+| Blocking | The central inference fails or lacks essential support. |
+| Major | A material conclusion, reproducibility or interpretation is at risk. |
+| Minor | A local defect can be corrected without changing the main result. |
+| Note | An optional improvement or unresolved question. |
 
-Each finding: location, what is wrong, why it matters, and the smallest fix. Findings should be actionable — `the baseline is weak` is not a finding; `Table 2 compares to X-2021 only, while Y-2024 reports +3.1 on the same split without being cited` is.
+Example — “Table 2 reports the best of ten runs for A and the mean for B. This cannot establish higher expected accuracy. Compare means under the same selection rule, or restrict the statement to the reported observations.”
 
-**4. The likely reviewer objection.** The single point most likely to sink it, stated plainly.
+Use the supplied rubric and scoring scale when provided. Treat readiness as a reasoned assessment, never a predicted acceptance probability. Report remaining checks even if no material defect was found. Avoid quotas for praise or criticism.
 
-**5. Verdict.** Accept / borderline / reject with the reason, or a readiness level for the target venue. If asked to score, state the scale; scores without reasons are useless.
+## Revisions and handoff
 
-## 6. Honesty Rules
+For a version comparison, map prior findings to the changed passages. Mark resolved, partial, open or unverifiable with evidence, and flag new regressions. A wording change resolves an overclaim only if the narrower version is supported everywhere it appears.
 
-Severity follows the evidence: do not soften a finding to be agreeable, do not raise one to seem thorough, and do not penalize a paper for lacking something its contribution does not require. Do not ask for experiments that cannot change the conclusion. Distinguish `this is wrong` from `I would have done it differently`. If the work is sound, say so in one line and stop.
-
-## 7. Version Comparison
-
-When comparing revisions, review the delta: which prior findings were resolved, which were not, and whether the new text introduced new problems. Do not re-review from scratch, and do not credit a fix that only restates the claim.
-
-## Boundaries
-
-- Rewriting or polishing manuscript prose → `research-writing`.
-- Judging an idea before the work exists → `research-ideation`.
-- Drafting responses to reviewers or a revision plan → `research-rebuttal`.
-- Finding missing prior art or recent competitors → `research-search`.
-- Checking formatting, page limits, anonymity, or venue rules → `venue-compliance`.
+For an authorized project review, reconcile blocking counts with the actual findings and verify resolutions against the updated draft. Keep an open concern visible if the supporting file is missing. Use `research-rebuttal` for author responses and `venue-compliance` for formal submission rules when needed.

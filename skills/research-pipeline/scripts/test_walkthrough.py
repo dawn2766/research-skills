@@ -49,7 +49,7 @@ class TestResearchArc(unittest.TestCase):
         cli_nodir(
             "init", str(self.p),
             "--question", "长视频生成在 >10s 段落上时序一致性崩塌",
-            "--falsifier", "匹配协议下 >10s 段 subject consistency 与 <=5s 段无显著差异",
+            "--falsifier", "长短段一致性差的 95% CI 全落在 ±1 个百分点内",
             "--scope", "长视频生成 2024-2026")
 
     def tearDown(self):
@@ -76,18 +76,18 @@ class TestResearchArc(unittest.TestCase):
         p = self.p
         self.to_gap()
         cli(p, "gap",
-            "--text", "没有工作在匹配协议下报告 >10s 段的时序一致性衰减曲线",
+            "--text", "所查两篇模拟文献未在匹配协议下报告 >10s 段的时序一致性衰减曲线",
             "--status", "verified", "--basis", "Self-Forcing-2025 §4.2 只报告 5s")
         cli(p, "advance", "--to", "hypothesis")
         cli(p, "hyp",
             "--mechanism", "现有 RoPE 在训练长度外推时相位混叠，注意力退化为近似均匀",
-            "--prediction", ">10s 段注意力熵随长度单调上升，换可外推编码后崩塌消失",
+            "--prediction", ">10s 段注意力熵与长度强正相关，换可外推编码后崩塌消失",
             "--falsifier", ">10s 段注意力熵与 <=5s 无差异，或换编码后崩塌依旧")
         cli(p, "advance", "--to", "design")
         cli(p, "prereg", "add", "--id", "P1",
-            "--prediction", "换用 NTK-aware 外推后 >10s 段 subject consistency 提升 >=5%",
-            "--decision-rule", "supported 当且仅当配对 bootstrap 95% CI 排除 0")
-        cli(p, "prereg", "add", "--id", "P2", "--prediction", "注意力熵随长度单调上升",
+            "--prediction", "换用 NTK-aware 外推后 >10s 段 subject consistency 提升 ≥5 个百分点",
+            "--decision-rule", "以百分点计，配对 bootstrap 95% CI 下限≥5 支持，上限<5 反驳，否则不确定")
+        cli(p, "prereg", "add", "--id", "P2", "--prediction", "注意力熵与长度强正相关",
             "--decision-rule", "supported 当熵的 Spearman rho>0.8")
         cli(p, "baseline", "--name", "Self-Forcing-2025", "--locator", "10.48550/arXiv.2506.08009")
         cli(p, "protocol", "--data", "VBench-Long + 自建 >10s 集",
@@ -99,13 +99,13 @@ class TestResearchArc(unittest.TestCase):
         cli(p, "advance", "--to", "pilot")
         cli(p, "run", "--phase", "pilot",
             "--command", "python eval_attn_entropy.py --lengths 2,5,10,20",
-            "--outcome", "熵 rho=0.91，但崩塌未在 pilot 子集复现", "--verdict", "revise")
+            "--outcome", "匹配子集上复现长段衰减", "--verdict", "keep")
         cli(p, "advance", "--to", "run")
         cli(p, "run", "--phase", "full", "--command", "python eval_vbench_long.py --runs 3",
             "--seed", "0", "--config", "configs/long10s.yaml",
             "--outcome", ">10s 0.82 vs <=5s 0.91; 熵 rho=0.91")
         cli(p, "advance", "--to", "analysis")
-        cli(p, "claim", "add", "--id", "C1", "--text", "长视频时序崩塌由位置编码外推失效导致",
+        cli(p, "claim", "add", "--id", "C1", "--text", "NTK-aware 外推使长段一致性提高至少 5 个百分点",
             "--asserted")
         cli(p, "claim", "set", "--id", "C1", "--status", "tested",
             "--evidence", "analysis/entropy_curve.png:1")
@@ -130,23 +130,23 @@ class TestResearchArc(unittest.TestCase):
         # The pilot is the cheap killing test, not a plumbing check.
         cli(p, "advance", "--to", "pilot")
         cli(p, "run", "--phase", "pilot", "--command", "python eval_attn_entropy.py",
-            "--outcome", "熵 rho=0.91，崩塌未复现", "--verdict", "revise")
+            "--outcome", "匹配子集上复现长段衰减", "--verdict", "keep")
         cli(p, "advance", "--to", "run")
         cli(p, "run", "--phase", "full", "--command", "python eval_vbench_long.py",
             "--seed", "0", "--outcome", ">10s 0.82 vs 0.91")
         cli(p, "advance", "--to", "analysis")
 
-        cli(p, "claim", "add", "--id", "C1", "--text", "崩塌由外推失效导致", "--asserted")
+        cli(p, "claim", "add", "--id", "C1", "--text", "NTK-aware 外推使长段一致性提高至少 5 个百分点", "--asserted")
         cli(p, "claim", "set", "--id", "C1", "--status", "tested",
             "--evidence", "analysis/entropy.png:1")
         cli(p, "advance", "--to", "claim")
         cli(p, "claim", "set", "--id", "C1", "--status", "supported",
             "--evidence", "analysis/entropy.png:1")
 
-        # P2 confirms the mechanism; P1 -- the intervention -- fails.
+        # P2 is an association. P1 tests the intervention and fails.
         cli(p, "prereg", "compare", "--id", "P2", "--observed", "rho=0.91", "--matched", "yes")
         proc = cli(p, "prereg", "compare", "--id", "P1",
-                   "--observed", "+2.1%, CI [-0.8,4.9]", "--matched", "no")
+                   "--observed", "+2.1 pp, CI [-0.8,4.9]", "--matched", "no")
         self.assertIn("prediction failed", proc.stdout)
         self.assertIn("record what it rules out", proc.stdout)
 
@@ -171,7 +171,7 @@ class TestResearchArc(unittest.TestCase):
         cli(p, "claim", "set", "--id", "C1", "--status", "contradicted",
             "--evidence", "analysis/P1_report.md:1")
         cli(p, "claim", "add", "--id", "C2",
-            "--text", "外推失效可解释崩塌方向，但 NTK-aware 改写不足以修复", "--asserted")
+            "--text", "本设置下注意力熵与视频长度正相关，因果机制未确定", "--asserted")
         cli(p, "claim", "set", "--id", "C2", "--status", "scope_limited",
             "--evidence", "analysis/P1_report.md:5")
 
@@ -181,6 +181,8 @@ class TestResearchArc(unittest.TestCase):
         self.assertTrue(claims["C1"]["asserted"])
 
         cli(p, "advance", "--to", "write")
+        cli(p, "advance", "--to", "red_team", expect=1)
+        cli(p, "artifact", "--path", "draft/paper.md", "--kind", "draft", "--note", "revised")
         cli(p, "advance", "--to", "red_team")
         cli(p, "review", "--round", "2", "--blocking", "1", "--major", "2")
         cli(p, "review", "--action", "resolve", "--round", "2", "--blocking", "1")

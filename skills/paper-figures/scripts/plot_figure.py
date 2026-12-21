@@ -3,8 +3,8 @@
 
 Subcommands
 -----------
-bar       Grouped bars with optional error columns (bars start at zero).
-line      Line chart over one axis variable (log-x/log-y available).
+bar       One row per category and series, optional symmetric error column.
+line      One row per numeric x and series (log-x/log-y available).
 scatter   Scatter with optional group labels and Pareto frontier.
 box       Box plot per group over replicate rows.
 
@@ -25,19 +25,17 @@ python plot_figure.py scatter data.csv --x latency_ms --y accuracy \
 
 Run `python plot_figure.py <subcommand> --help` for every option.
 
-Environment: this script needs matplotlib and pandas in ONE interpreter.
-That is not always the interpreter the agent defaults to (a runtime-bundled
-Python often lacks matplotlib), so pick by capability rather than by habit:
-check `python -c "import matplotlib"` for the candidate interpreter before use.
-The script reports a clear error instead of an import traceback when the chosen
-interpreter cannot plot.
+Environment: python -c "import matplotlib, pandas"
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
+import math
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 try:
     import matplotlib
@@ -49,9 +47,7 @@ except ModuleNotFoundError as exc:  # pragma: no cover - environment guard
     sys.exit(
         f"error: this script needs matplotlib and pandas in the same "
         f"interpreter (missing: {exc.name}). Run it with a Python that has both; "
-        f"probe candidates first with "
-        f"`python -c \"import matplotlib, pandas\"`. If none has them, report that "
-        f"plotting is unavailable rather than substituting a lower-quality path."
+        f"probe candidates with `python -c \"import matplotlib, pandas\"`."
     )
 
 # Okabe-Ito: distinguishable under the common forms of color vision deficiency.
@@ -65,8 +61,7 @@ LINESTYLES = ["-", "--", "-.", ":", (0, (5, 1)), (0, (3, 1, 1, 1))]
 RCPARAMS = {
     "figure.dpi": 150,
     "savefig.dpi": 300,
-    "savefig.bbox": "tight",
-    "savefig.pad_inches": 0.02,
+    "savefig.bbox": None,  # cropping would change the requested physical dimensions
     "font.family": "sans-serif",
     "font.size": 8,
     "axes.titlesize": 9,
@@ -89,28 +84,43 @@ RCPARAMS = {
 }
 
 
-def fail(msg: str) -> "NoReturn":  # type: ignore[name-defined]
+def fail(msg: str) -> NoReturn:
     print(f"error: {msg}", file=sys.stderr)
     sys.exit(2)
 
 
-def load(path: str) -> pd.DataFrame:
+def load(path: str, numeric: list[str], labels: list[str]) -> pd.DataFrame:
+    if set(numeric).intersection(labels):
+        fail("use separate columns for numeric measures and category labels")
     p = Path(path)
     if not p.exists():
         fail(f"CSV not found: {path}")
     try:
-        df = pd.read_csv(p, encoding="utf-8-sig")
+        # Pandas silently renames repeated headers, potentially selecting the wrong result.
+        with p.open(encoding="utf-8-sig", newline="") as stream:
+            header = next((row for row in csv.reader(stream) if row), [])
+        if len(header) != len(set(header)):
+            fail("duplicate CSV headers; use a distinct name for each measure")
+        # Preserve category IDs such as 01, 1 and NA as distinct strings.
+        df = pd.read_csv(p, encoding="utf-8-sig", dtype=str, keep_default_na=False)
     except Exception as exc:  # noqa: BLE001 - surface any parse failure plainly
         fail(f"cannot parse {path} as CSV: {exc}")
     if df.empty:
         fail(f"{path} has no rows")
-    return df
-
-
-def require(df: pd.DataFrame, cols: list[str], path: str) -> None:
-    missing = [c for c in cols if c not in df.columns]
+    if not isinstance(df.index, pd.RangeIndex):
+        fail("more fields than CSV headers; check the delimiter and quoted values")
+    missing = [c for c in numeric + labels if c not in df.columns]
     if missing:
         fail(f"{path} is missing column(s) {missing}; available: {list(df.columns)}")
+    for col in labels:
+        if df[col].str.strip().eq("").any():
+            fail(f"empty label in {col!r} would hide a group")
+    for col in numeric:
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+        invalid = ~df[col].map(math.isfinite)
+        if invalid.any():
+            fail(f"expected finite numbers in {col!r}, first invalid record {invalid.idxmax() + 1}")
+    return df
 
 
 def save(fig, out: str, extra: list[str]) -> list[str]:
@@ -118,6 +128,10 @@ def save(fig, out: str, extra: list[str]) -> list[str]:
     seen: set[Path] = set()
     base = Path(out)
     targets = [base] + [base.with_suffix(f".{ext.lstrip('.')}") for ext in extra]
+    supported = fig.canvas.get_supported_filetypes()
+    for tp in targets:
+        if tp.suffix[1:].lower() not in supported:
+            fail(f"unsupported output format for {tp}; try PDF, SVG or PNG")
     for tp in targets:
         key = tp.resolve()
         if key in seen:
@@ -131,67 +145,54 @@ def save(fig, out: str, extra: list[str]) -> list[str]:
 
 
 def cmd_bar(args: argparse.Namespace) -> None:
-    df = load(args.csv)
-    require(df, [args.x, args.y], args.csv)
-    series_col = args.series or args.x
-    yerr_col = args.yerr or ""
+    series = args.series if args.series != args.x else None
+    keys = [args.x] + ([series] if series else [])
+    df = load(args.csv, [args.y] + ([args.yerr] if args.yerr else []), keys)
+    if args.yerr and (df[args.yerr] < 0).any():
+        fail("--yerr must contain nonnegative half-widths")
+    if args.aggregate:
+        if args.yerr:
+            fail("cannot average error bars; compute one estimate and interval per group first")
+        df = df.groupby(keys, sort=False, as_index=False)[args.y].mean()
+    elif df.duplicated(keys).any():
+        fail(f"duplicate bars for {keys}; summarize replicates first or use --aggregate mean without --yerr")
 
-    if series_col == args.x:
-        key = df[args.x].astype(str)
-        means = df.groupby(key, sort=False)[args.y].mean()
-        ordered = list(means.index)
-        heights = [float(v) for v in means.values]
-        errs = None
-        if yerr_col:
-            require(df, [yerr_col], args.csv)
-            e_means = df.groupby(key, sort=False)[yerr_col].mean().reindex(ordered)
-            errs = [float(v) for v in e_means.values]
-        fig, ax = plt.subplots(figsize=(args.width, args.height))
-        ax.bar(ordered, heights, yerr=errs, capsize=2, width=0.6,
-               color=PALETTE[0], edgecolor="black", linewidth=0.5,
+    categories = df[args.x].unique()
+    groups = df.groupby(series, sort=False) if series else [(None, df)]
+    n = len(groups)
+    if len(df) != n * len(categories):
+        fail("missing category/series pairs could resemble zero bars; mark missing cells in a table or custom plot")
+    fig, ax = plt.subplots(figsize=(args.width, args.height))
+    w = 0.8 / n
+    for i, (name, group) in enumerate(groups):
+        rows = group.set_index(args.x).loc[categories]
+        offsets = [x + (i - (n - 1) / 2) * w for x in range(len(categories))]
+        ax.bar(offsets, rows[args.y], width=w * 0.9 if series else 0.6,
+               yerr=rows[args.yerr] if args.yerr else None, capsize=2,
+               label=name, color=PALETTE[i % len(PALETTE)],
+               edgecolor="black", linewidth=0.5,
                error_kw={"elinewidth": 0.6, "capthick": 0.6})
-        ax.set_xticks(range(len(ordered)))
-        ax.set_xticklabels(ordered, rotation=args.rotate)
-        y_clean = pd.Series(heights).dropna()
-    else:
-        require(df, [series_col], args.csv)
-        pivot_err = None
-        if yerr_col:
-            require(df, [yerr_col], args.csv)
-            pivot_err = df.pivot_table(index=args.x, columns=series_col, values=yerr_col, aggfunc="mean")
-        piv = df.pivot_table(index=args.x, columns=series_col, values=args.y, aggfunc="mean")
-        fig, ax = plt.subplots(figsize=(args.width, args.height))
-        n = len(piv.columns)
-        idx = range(len(piv.index))
-        w = 0.8 / max(n, 1)
-        for i, colname in enumerate(piv.columns):
-            offs = [x + (i - (n - 1) / 2) * w for x in idx]
-            errs = pivot_err[colname].reindex(piv.index).values if pivot_err is not None else None
-            ax.bar(offs, piv[colname].values, width=w * 0.9, yerr=errs, capsize=2,
-                   label=str(colname), color=PALETTE[i % len(PALETTE)],
-                   edgecolor="black", linewidth=0.5,
-                   error_kw={"elinewidth": 0.6, "capthick": 0.6})
-        ax.set_xticks(list(idx))
-        ax.set_xticklabels([str(v) for v in piv.index], rotation=args.rotate)
-        ax.legend(title=args.legend_title or None, ncol=min(n, 4))
-        y_clean = pd.Series(piv.to_numpy().ravel()).dropna()
-
+    # Matplotlib anchors bars at zero and includes the full uncertainty range.
+    # Clamping limits to the sign of the means would cut intervals crossing zero.
+    ax.set_xticks(range(len(categories)))
+    ax.set_xticklabels(categories, rotation=args.rotate)
+    if series:
+        ax.legend(title=args.legend_title or series, ncol=args.legend_cols)
     ax.set_xlabel(args.xlabel or "")
     ax.set_ylabel(args.ylabel or args.y)
-    if not y_clean.empty:
-        if y_clean.min() >= 0:
-            ax.set_ylim(bottom=0)
-        elif y_clean.max() <= 0:
-            ax.set_ylim(top=0)
     if args.title:
         ax.set_title(args.title)
     finish(args, fig)
 
 
 def cmd_line(args: argparse.Namespace) -> None:
-    df = load(args.csv)
-    cols = [args.x, args.y] + ([args.series] if args.series else [])
-    require(df, cols, args.csv)
+    series = [args.series] if args.series else []
+    df = load(args.csv, [args.x, args.y], series)
+    if df.duplicated([args.x] + series).any():
+        fail("duplicate x values in a line; use --series per run or summarize replicates first")
+    for flag, col in [(args.logx, args.x), (args.logy, args.y)]:
+        if flag and (df[col] <= 0).any():
+            fail(f"log scale requires positive values in {col!r}")
     fig, ax = plt.subplots(figsize=(args.width, args.height))
     groups = df.groupby(args.series, sort=False) if args.series else [(None, df)]
     for i, (gname, g) in enumerate(groups):
@@ -216,9 +217,7 @@ def cmd_line(args: argparse.Namespace) -> None:
 
 
 def cmd_scatter(args: argparse.Namespace) -> None:
-    df = load(args.csv)
-    cols = [args.x, args.y] + ([args.label] if args.label else [])
-    require(df, cols, args.csv)
+    df = load(args.csv, [args.x, args.y], [args.label] if args.label else [])
     fig, ax = plt.subplots(figsize=(args.width, args.height))
     if args.label:
         for i, (gname, g) in enumerate(df.groupby(args.label, sort=False)):
@@ -230,16 +229,20 @@ def cmd_scatter(args: argparse.Namespace) -> None:
         ax.scatter(df[args.x], df[args.y], color=PALETTE[0], s=22,
                    edgecolor="black", linewidth=0.4, zorder=3)
     if args.frontier:
-        valid = df[[args.x, args.y]].dropna()
-        pts = sorted(zip(valid[args.x], valid[args.y]), key=lambda p: (p[0], -p[1]))
+        # Sort best x first, breaking x ties by best y. A point must then
+        # strictly improve y to escape domination by an earlier point.
+        x_order = 1 if args.x_goal == "min" else -1
+        y_score = 1 if args.y_goal == "max" else -1
+        pts = sorted(zip(df[args.x], df[args.y]),
+                     key=lambda p: (x_order * p[0], -y_score * p[1]))
         fx, fy, best = [], [], float("-inf")
         for x, y in pts:
-            if y > best:
-                best = y
+            if y_score * y > best:
+                best = y_score * y
                 fx.append(x)
                 fy.append(y)
-        ax.plot(fx, fy, color="black", linewidth=0.7, linestyle="--",
-                label="Pareto frontier", zorder=2)
+        ax.scatter(fx, fy, facecolors="none", edgecolors="black", linewidths=0.7,
+                   s=60, label=f"Pareto ({args.x_goal} x, {args.y_goal} y)", zorder=4)
     if args.label or args.frontier:
         legend_title = (args.legend_title or args.label) if args.label else args.legend_title
         ax.legend(title=legend_title, ncol=args.legend_cols)
@@ -251,11 +254,10 @@ def cmd_scatter(args: argparse.Namespace) -> None:
 
 
 def cmd_box(args: argparse.Namespace) -> None:
-    df = load(args.csv)
-    require(df, [args.x, args.y], args.csv)
+    df = load(args.csv, [args.y], [args.x])
     fig, ax = plt.subplots(figsize=(args.width, args.height))
-    groups = list(dict.fromkeys(df[args.x].astype(str)))
-    data = [df.loc[df[args.x].astype(str) == g, args.y].dropna().values for g in groups]
+    groups = df[args.x].unique()
+    data = [df.loc[df[args.x] == g, args.y].values for g in groups]
     bp = ax.boxplot(data, patch_artist=True, widths=0.5,
                     medianprops={"color": "black", "linewidth": 0.8},
                     boxprops={"linewidth": 0.6},
@@ -277,19 +279,18 @@ def cmd_box(args: argparse.Namespace) -> None:
 def finish(args: argparse.Namespace, fig) -> None:
     if args.tight:
         fig.tight_layout()
-    extra = [e for e in (args.also or [])]
-    if "pdf" not in Path(args.out).suffix.lower():
+    extra = args.also or []
+    if Path(args.out).suffix.lower() != ".pdf":
         extra = sorted(set(extra + ["pdf"]))
     written = save(fig, args.out, extra)
     plt.close(fig)
     print("wrote " + ", ".join(written))
 
 
-def main() -> None:
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
-    plt.rcParams.update(RCPARAMS)
+def main(argv: list[str] | None = None) -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(
         description="Publication-ready plots from CSV with one consistent style.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -304,6 +305,7 @@ def main() -> None:
         sp.add_argument("--xlabel", default=None)
         sp.add_argument("--ylabel", default=None)
         sp.add_argument("--title", default=None)
+        sp.add_argument("--font", help="installed font family for all labels, e.g. Microsoft YaHei")
         sp.add_argument("--width", type=float, default=3.4, help="inches (default single column)")
         sp.add_argument("--height", type=float, default=2.4, help="inches")
         sp.add_argument("--rotate", type=float, default=0, help="x tick label rotation")
@@ -317,7 +319,8 @@ def main() -> None:
     b.add_argument("--x", required=True, help="category column")
     b.add_argument("--y", required=True, help="value column")
     b.add_argument("--series", default=None, help="group column; omit for one bar per category")
-    b.add_argument("--err", "--yerr", dest="yerr", default=None, help="error/uncertainty column")
+    b.add_argument("--err", "--yerr", dest="yerr", default=None, help="nonnegative symmetric error half-width")
+    b.add_argument("--aggregate", choices=["mean"], help="explicitly average rows per bar (incompatible with --yerr)")
     b.set_defaults(func=cmd_bar)
 
     ln = sub.add_parser("line", help="line chart over one axis variable")
@@ -334,7 +337,9 @@ def main() -> None:
     s.add_argument("--x", required=True)
     s.add_argument("--y", required=True)
     s.add_argument("--label", default=None, help="column that names each point group")
-    s.add_argument("--frontier", action="store_true", help="mark the upper-left Pareto frontier")
+    s.add_argument("--frontier", action="store_true", help="circle observed Pareto points (default min x, max y)")
+    s.add_argument("--x-goal", choices=["min", "max"], default="min")
+    s.add_argument("--y-goal", choices=["min", "max"], default="max")
     s.set_defaults(func=cmd_scatter)
 
     bx = sub.add_parser("box", help="box plot per group over raw replicate rows")
@@ -343,8 +348,17 @@ def main() -> None:
     bx.add_argument("--y", required=True)
     bx.set_defaults(func=cmd_box)
 
-    args = p.parse_args()
-    args.func(args)
+    args = p.parse_args(argv)
+    if not Path(args.out).suffix:
+        args.out += ".pdf"
+    if any(not math.isfinite(v) or v <= 0 for v in [args.width, args.height, args.legend_cols]):
+        fail("width, height and legend columns must be positive and finite")
+    with plt.rc_context(RCPARAMS):
+        if args.font:
+            if args.font not in {f.name for f in matplotlib.font_manager.fontManager.ttflist}:
+                fail(f"font family unavailable: {args.font}")
+            plt.rcParams["font.family"] = args.font
+        args.func(args)
 
 
 if __name__ == "__main__":

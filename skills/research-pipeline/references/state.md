@@ -1,178 +1,137 @@
-# Ledger Commands
+# Ledger commands
 
-The only writer of `research.json` is `scripts/research_state.py`. Run it with `python -X utf8` — the ledger holds Chinese text and Windows defaults to a legacy code page.
-
-`S` below is this skill's base directory. Run every command from there, or prefix `<S>/scripts/`. Scripts are standard-library only, Python 3.9+.
-
-## Contents
+Use Python 3.9+ and the standard library. In these examples replace `<skill>` with the directory containing `SKILL.md` and `P` with the user's project directory. For later examples prefix each command with `python -X utf8 "<skill>/scripts/research_state.py"`. The CLI uses `DIR` for the same project path in its hints.
 
 - [Orientation](#orientation)
-- [Stages and gates](#stages-and-gates)
-- [Recording a stage](#recording-a-stage)
-- [Pre-registration](#pre-registration)
+- [Stages and re-entry](#stages-and-re-entry)
+- [Question through design](#question-through-design)
+- [Pre-registration and runs](#pre-registration-and-runs)
 - [Claims](#claims)
 - [Exploration and decisions](#exploration-and-decisions)
-- [Evidence and runs](#evidence-and-runs)
 - [Review and submission](#review-and-submission)
 - [Exit codes](#exit-codes)
 
 ## Orientation
 
 ```bash
-python -X utf8 <S>/scripts/research_state.py init my-project \
-  --question "does X raise Y under S" --falsifier "Y flat under matched protocol" --scope "vision, 2023-2026"
-
-python -X utf8 <S>/scripts/research_state.py next   my-project   # what to do now
-python -X utf8 <S>/scripts/research_state.py show   my-project   # digest + recent transitions
-python -X utf8 <S>/scripts/research_state.py check  my-project   # invariant violations
-python -X utf8 <S>/scripts/research_state.py gate   my-project   # current stage's gate
-python -X utf8 <S>/scripts/research_state.py log    my-project --event "ran the re-split probe"
+python -X utf8 "<skill>/scripts/research_state.py" init P --question "Does X raise Y under S?"
+python -X utf8 "<skill>/scripts/research_state.py" next P
+python -X utf8 "<skill>/scripts/research_state.py" show P --json
+python -X utf8 "<skill>/scripts/research_state.py" check P
+python -X utf8 "<skill>/scripts/research_state.py" gate P
+python -X utf8 "<skill>/scripts/research_state.py" log P --event "Recorded split audit in design/split.md"
 ```
 
-`init` creates the ledger, `STATE.md`, and the working skeleton:
+`init` creates `research.json`, `STATE.md`, and the directories `q/`, `prior-art/`, `design/`, `runs/`, `analysis/`, `draft/`, `review/`, `submit/`. Never run `init --force` to resume. It overwrites project state.
 
-```
-my-project/
-  research.json  STATE.md
-  q/ prior-art/ design/ runs/ analysis/ draft/ review/ submit/
-```
+Use one writer at a time. The script replaces the ledger and then the generated digest, each atomically. A warning about a stale digest means the ledger write already succeeded. Read `show` to regenerate the view in memory. The next successful write refreshes the digest. Do not repeat a committed mutation. If the ledger is missing or corrupt, inspect backups before initializing anything.
 
-Initialize inside the user's project, not in a temp directory. Put derived files in the matching subdirectory so `artifact` paths stay meaningful.
+## Stages and re-entry
 
-`show --json` prints the whole ledger. `gate --json` prints a machine-readable gate result and exits 0 whenever it managed to evaluate one, however it came out; a missing or corrupt ledger is still exit 2. `check --json` exits 1 when blocking findings exist, unlike `gate --json`.
-
-## Stages and gates
+`intake → question → prior_art → gap → hypothesis → design → pilot → run → analysis → claim → write → red_team → submit`
 
 ```bash
-python -X utf8 scripts/research_state.py advance my-project --to design            # refused if the current stage's gate fails
-python -X utf8 scripts/research_state.py advance my-project --to pilot --force     # records the transition as unverified
-python -X utf8 scripts/research_state.py back    my-project --to hypothesis --reason "the mechanism predicts flat, not rising"
+gate P --stage design --json
+advance P --to question
+advance P --to run --force --note "No pilot for this protocol replication, see design/plan.md"
+back P --to design --reason "Train and test split share subjects"
 ```
 
-`advance` checks the gate **of the stage you are leaving**, because leaving means that stage's deliverable is done. It refuses a jump that passes over any stage unless `--force` is given, and a forced jump is recorded with the stages it skipped. `back` moves to any earlier stage, records the reason, and labels the edge `known_reentry` when it is one of the documented back-edges:
+`advance` checks the stage being left. Skips and failed gates require `--force` and are recorded as unverified transitions. Include a reason with `--note`. Without one, `check` records a major finding. `back` needs a nonblank reason and an earlier target. Common transitions such as `analysis → design` and `red_team → claim` receive a `known_reentry` label.
 
-| From | To | Means |
-| --- | --- | --- |
-| prior_art | question | gap not real; question needs reframing |
-| gap | prior_art | gap asserted on memory, not verified |
-| design | hypothesis | no comparison can settle the prediction |
-| pilot | design | the test is infeasible or broken |
-| pilot | hypothesis | the cheap test already refuted the mechanism |
-| run | design | the protocol drifted |
-| analysis | run | insufficient data |
-| analysis | design | a confound appeared after the fact |
-| claim | hypothesis | the claim came out contradicted |
-| write | claim | drafting found an assertion past its evidence |
-| red_team | write | the argument, not the science, failed |
-| red_team | claim | a claim does not survive adversarial reading |
-| red_team | run | a reviewer wants evidence that does not exist yet |
+Re-entry invalidates affected stages from the destination onward. Inspect `show --json` for earlier values in `history[].previous_records`, rows marked `superseded`, archived `previous_comparisons` and `previous_assessments`. Reassessing a claim starts a fresh evidence list. Repeat `--evidence` for every locator that still applies.
 
-Stage order: `intake question prior_art gap hypothesis design pilot run analysis claim write red_team submit`.
+| Re-enter | Reassess |
+| --- | --- |
+| intake or question | Enter the question again for intake. At question, the text remains available, but supply the scope and falsifier again. |
+| prior_art, gap or hypothesis | Recheck works, gap or hypothesis from the destination onward. Re-record relevant works after a new search. |
+| design | Supply a fresh protocol, baseline and prospective registration under new prediction IDs. |
+| pilot or run | Keep the design rule, record fresh runs and compare again. Previous observations remain available. |
+| analysis or claim | Use `claim set` with explicit status and evidence to reassess each selected claim, or remove its assertion. |
+| write | Register the revised draft. A new draft also invalidates current reviews and submission checks. |
+| red_team | Review again and repeat submission checks. |
 
-## Recording a stage
+Each row includes the obligations below it. Re-entry marks old records without deleting the user's files.
 
-Each command exists because the corresponding gate names it.
+### Resuming older projects
+
+Older schema-1 ledgers remain readable. Run `check` and `gate` before continuing. An old `back` entry may have left stale evidence active. Review the records and their source files. When the latest transition is a legacy return to the current stage, you can explicitly replay it once with `back P --to <current-stage> --reason "refresh legacy records"`. This retires the affected records. If the project has already advanced, go back to the affected stage normally. Verify outstanding review findings against the revised draft before resolving them.
+
+## Question through design
 
 ```bash
-set-question  --text ... --falsifier ... --scope ...
-prior         --work "Alpha2019" --relation closest --locator 10.1/a --note "..."
-gap           --text ... --status verified --basis "10.1/a,10.1/b"
-hyp           --mechanism ... --prediction ... --falsifier ...
-protocol      --data ... --split ... --metric ... --runs 5
-baseline      --name "Beta2021" --locator 10.1/b
+set-question P --text "Does X improve accuracy?" --falsifier "Upper bound below 5 pp" --scope "D, split S"
+prior P --work "Study A" --relation closest --locator prior-art/A.md
+prior P --work "Study B" --relation background --locator prior-art/B.md
+gap P --text "Neither checked study measures this split" --status verified --basis "prior-art/A.md:9, prior-art/B.md:18"
+hyp P --mechanism "X reduces noise" --prediction "gain ≥5 pp" --falsifier "upper bound below 5 pp"
+protocol P --data D --split S --metric "accuracy, paired difference in pp" --runs 5
+baseline P --name "Study A" --locator prior-art/A.md:9
 ```
 
-`prior --relation` is one of `closest competitor contradicts background enabling`. A project with only `background` works fails its gate — that is the point: related work without a nearest competitor is a survey.
+`prior` accepts `closest`, `competitor`, `contradicts`, `background` or `enabling`. At least one of the first three is required. Common DOI aliases count once. Check other aliases and paper versions yourself. `gap --status verified` needs `--basis` pointing to inspected sources. Use `assumed` for a provisional gap. It remains advisory on later gates and cannot justify a novelty claim.
 
-`gap --status assumed` is allowed and recorded, but is an *advisory* warning on the `gap` gate and on every later gate until it is verified. An assumed gap may not carry a submission claim.
-
-## Pre-registration
-
-Record predictions and decision rules before the run, then compare outcomes without rewriting the rule:
+## Pre-registration and runs
 
 ```bash
-python -X utf8 scripts/research_state.py prereg add my-project --id P1 --stage design \
-  --prediction "y rises >=5% over control" --decision-rule "supported if 95% CI excludes 0"
-python -X utf8 scripts/research_state.py prereg compare my-project --id P1 \
-  --observed "+5.1%, CI [1.2,9.0]" --matched yes
-python -X utf8 scripts/research_state.py prereg list my-project
+prereg add P --id P1 --prediction "gain ≥5 pp" --decision-rule "paired bootstrap 95% interval, lower ≥5 supports, upper <5 contradicts, otherwise inconclusive"
+run P --phase pilot --command "python pilot.py" --outcome "pairing verified on dev split" --verdict keep
+run P --phase full --command "python eval.py --runs 5" --seed 0 --config configs/main.yaml --outcome "gain 6 pp, CI [5.1,7.2]"
+prereg compare P --id P1 --observed "6 pp, CI [5.1,7.2]" --matched yes
+prereg list P
 ```
 
-`--stage` defaults to `design`. `--matched` is `yes`, `no`, or `partial`. Adding an existing `--id` is refused; a new rule needs a new ID.
+- `prereg add` defaults to `--stage design`. Specify a prediction and decision rule. Duplicate IDs and new registrations after a current full run are refused. The script tracks record order and cannot establish when data were actually observed.
+- The latest pilot needs a command, outcome and `keep` verdict to advance normally. On `revise`, fix the issue. On `kill`, stop that direction or reframe. A full run needs a command, an outcome, and a seed or config to satisfy its gate. Keep code revision, environment and analysis plan with the raw evidence.
+- Record all full runs before comparing the first design prediction. The comparison closes that sample. `--matched` accepts `yes`, `no` or `partial`. Document unresolved outcomes explicitly in `--observed`. A mismatch alone cannot decide whether the claim is contradicted or inconclusive. A comparison cannot be silently replaced. Preserve corrections in `log`. A fresh sample requires re-entry to `run` and a new comparison. A revised rule requires re-entry to `design`.
 
 ## Claims
 
-The claim is the unit of scientific output. Record it early as `proposed`, attach evidence as it appears, and adjudicate it before asserting.
-
 ```bash
-python -X utf8 scripts/research_state.py claim add  my-project --text "X raises Y under S" --falsifier "Y flat" --scope "vision"
-python -X utf8 scripts/research_state.py claim set  my-project --id C1 --status tested --evidence analysis/t2.md:9
-python -X utf8 scripts/research_state.py claim set  my-project --id C1 --status supported --asserted
-python -X utf8 scripts/research_state.py claim list my-project
+claim add P --text "X improves accuracy by at least 5 pp" --scope "D, split S" --prereg P1
+claim set P --id C1 --status tested --evidence analysis/table2.md:9
+claim set P --id C1 --status supported --asserted
+claim list P
+artifact P --path draft/paper.md --kind draft
 ```
 
-Status values: `proposed`, `tested`, then a terminal status — `supported`, `contradicted`, `inconclusive`, `scope_limited`, or `retired`. The script does not enforce an order between them; it enforces the evidence each one requires.
-
-Enforced by the script:
-
-- `tested` and every terminal status **require at least one evidence locator**, including `retired` — this is refused, not warned.
-- `asserted` marks a claim that appears in the deliverable. An asserted claim that is still `proposed` is a **blocking** consistency finding.
-- `--asserted` / `--unassert` toggle that flag; a `contradicted` claim may still be asserted if the paper is about the negative result.
-
-An evidence locator is a path with an optional `:line`, or a run id, or a table/figure reference. It must be something a reader could open.
+- `claim add` creates a `proposed` claim. Use `claim set` to attach evidence and change status. `tested` and every terminal status require a nonblank locator. Repeat `--evidence` for additional paths, run IDs or table references. A measured claim keeps its text, scope and falsifier. Create a new ID for a revised statement.
+- Once the project leaves `claim`, return there with `back` before selecting or changing reported claims and their evidence. Re-register the revised draft and review it again.
+- Link necessary predictions with repeatable `--prereg` on `add` or `set`. For `supported` every linked prediction must have a current observation with `matched=yes`. After redesign link the new IDs when reassessing. Unlinked claims, including legacy records, need manual matching.
+- Mark the claims to report with `--asserted`. From `claim` onward at least one must be selected and all selected claims must have evidence and one of `supported`, `contradicted`, `inconclusive` or `scope_limited`. A contradicted claim can stay selected to report a negative result. For withdrawal record a reason, attach its locator and use `--status retired --unassert`.
+- `artifact --kind` accepts `draft manuscript figure table analysis bib review package data note`. The gate checks the recorded path. Open the actual file to check content.
 
 ## Exploration and decisions
 
 ```bash
-python -X utf8 scripts/research_state.py branch add my-project --question "is the gain a split artifact?" \
-  --kill-criteria "dies if the gain survives a re-split" --budget "one afternoon"
-python -X utf8 scripts/research_state.py branch set my-project --id B1 --state killed
-
-python -X utf8 scripts/research_state.py decision my-project --topic "baseline choice" --chosen "Beta2021" \
-  --rejected "Alpha2019" --why "Alpha2019 predates the split used here" \
-  --reversal "would reverse if Beta2021 turns out to be untrained on this split"
+branch add P --question "Does the gain depend on the split?" --kill-criteria "gain survives matched re-split" --budget "one GPU-hour"
+branch set P --id B1 --state killed
+decision P --topic "B1" --chosen "close" --rejected "expand" --why "gain survived re-split" --reversal "group leakage found"
 ```
 
-A branch is `open explored killed promoted`. At most three may be open; opening a fourth is refused until one is closed. A branch without `--kill-criteria` is a consistency finding: it has no stopping rule, so it will consume the budget instead of being decided.
-
-`--reversal` is the condition that would change the decision. Without it the decision is unfalsifiable in review and is flagged accordingly.
-
-## Evidence and runs
-
-```bash
-python -X utf8 scripts/research_state.py run my-project --phase pilot --command "python train.py --pilot 200" \
-  --outcome "loss falls, effect visible at n=200" --verdict keep
-python -X utf8 scripts/research_state.py run my-project --phase full --command "python train.py --seed 0" \
-  --seed 0 --config configs/main.yaml --outcome "acc 0.81 vs 0.76"
-python -X utf8 scripts/research_state.py artifact my-project --path draft/paper.md --kind draft
-```
-
-`--phase` is `pilot` or `full`; `--verdict` applies to pilots (`keep`, `revise`, `kill`). The `run` gate needs a full run with both a command and a seed or config, so the ledger holds what the result was produced from — record the environment and code commit too when the result has to be reproducible later.
-
-`--kind` is one of `draft manuscript figure table analysis bib review package data note`.
+Branch states are `open explored killed promoted`. At most three may be open. Provide the stopping criterion and budget before self-directed work. Record the reason for closure with a separate decision. `check` flags missing kill criteria on open branches and missing reversal conditions on decisions.
 
 ## Review and submission
 
 ```bash
-python -X utf8 scripts/research_state.py review my-project --round 1 --blocking 2 --major 3 --minor 5
-python -X utf8 scripts/research_state.py review my-project --action resolve --round 1 --blocking 2
-
-python -X utf8 scripts/research_state.py venue my-project --name ICLR --year 2027 --track main \
-  --source https://iclr.cc/Conferences/2027/CallForPapers --checked 2026-11-28
-python -X utf8 scripts/research_state.py checklist my-project --item "page limit" --status pass --evidence "pdfinfo: 9 pages"
-python -X utf8 scripts/research_state.py checklist my-project --item "artifact policy" --status waived --evidence "not submitted"
+review P --round 1 --blocking 2 --major 3 --minor 5
+review P --action resolve --round 1 --blocking 2
+venue P --name ExampleConf --year 2026 --track main --source https://example.org/mock-call --checked 2026-11-28
+checklist P --item "page limit" --status pass --evidence "submit/page-count.txt:1"
+checklist P --item "artifact policy" --status waived --evidence "call §3 exempts this track"
+checklist P --item "anonymity" --status unverified
 ```
 
-The `red_team` gate needs the latest review round to have zero unresolved blocking findings. The `submit` gate needs the venue pinned with a source and check date, plus at least three checklist items none of which is `fail`.
+Use the real venue's official source and actual check date. `review --action resolve --blocking N` sets the cumulative resolved count for that round. It cannot exceed the number raised. A later clean review cannot hide unresolved blockers on the same draft.
 
-`checklist --status` is `pass fail waived`. `waived` is refused without a reason in `--evidence`; silence is not a pass.
+Changing the venue name, year, track or source invalidates prior checklist entries. The submission gate needs at least three distinct current items. Both `pass` and `waived` require `--evidence`. A `fail` or `unverified` item blocks the gate. Repeat `checklist` with the same item name after rechecking.
 
 ## Exit codes
 
 | Code | Meaning |
 | --- | --- |
-| 0 | the command succeeded; `gate --json` exits 0 even on failure, and `check` exits 0 when no blocking finding exists |
-| 1 | an `advance` was refused, plain `gate` failed, or `check` (including `check --json`) found a blocking inconsistency |
-| 2 | usage error: missing or corrupt ledger, bad stage, missing required flag, or a guard refused the write |
+| 0 | Successful command. `gate --json` also returns 0 for a successfully evaluated failing gate. Read its `status` field. |
+| 1 | Refused advance, failing plain `gate`, or a blocking inconsistency from `check` including `check --json` |
+| 2 | Usage error, missing or invalid ledger, or a refused record |
 
-`advance` exiting 1 is normal operation, not a crash: it prints the blocking checks and the command that clears them. Fix the blockers or use `back`; do not retry. Plain `gate` also exits 1 when the gate fails, which is a verdict, not a crash.
+`next` is guidance. `gate` evaluates a stage. `check` evaluates cross-record consistency. Use both checks before reporting completion.

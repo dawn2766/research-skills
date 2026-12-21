@@ -133,7 +133,10 @@ MASK_PATTERNS = (
     r"\\(?:cite[pt]?|Cite[pt]?|autocite|parencite|textcite)\*?(?:\[[^\]\n]*\])*\{[^{}\n]*\}",
     r"\[(?:[^\]\n]*@[^\]\n]*)\]",
     r"(?m)^[ \t]*\|?[ \t]*:?-{3,}:?[ \t]*(?:\|[ \t]*:?-{3,}:?[ \t]*)+\|?[ \t]*$",
-    r"<[^>]+>",
+    # A pair of inequalities can span paragraphs. Match tag-shaped markup
+    # only, leaving scientific comparisons and the prose between them intact.
+    r"<!--.*?-->|</?[A-Za-z][\w:.-]*(?:[ \t]+[\w:.-]+[ \t]*=[ \t]*"
+    r"""(?:"[^"\n]*"|'[^'\n]*'|[^\s<>]+))*[ \t]*/?>""",
     r"(?m)^[ \t]*(?:---+|___+|\*\*\*+)[ \t]*$",
     r"(?m)^[ \t]*>[^\n]*$",
     r"https?://[^\s)\]>\"']+",
@@ -151,13 +154,21 @@ def read_text(path: str | None) -> str:
     return sys.stdin.read().removeprefix("\ufeff")
 
 
-def prose_only(text: str) -> str:
+def prose_only(text: str, *, tex: bool | None = None) -> str:
     """Mask code, math, citations, comments, raw URLs. Preserve offsets."""
     for pattern in MASK_PATTERNS:
         text = re.sub(pattern, lambda m: re.sub(r"[^\n]", " ", m.group(0)), text, flags=re.S)
 
-    # TeX comments: an unescaped % not preceded by a digit (percent values stay).
-    text = re.sub(r"(?<![\\\d])%[^\n]*", lambda m: " " * len(m.group(0)), text)
+    # Only TeX treats an unescaped percent as a comment. For unknown input
+    # (including stdin), keep percentages such as 95% and 95 % visible.
+    if tex is not False:
+        def mask_comment(m):
+            if tex is None:
+                start = text.rfind("\n", 0, m.start()) + 1
+                if re.search(r"\d[ \t\u00a0\u202f]*$", text[start:m.start()]):
+                    return m.group(0)
+            return " " * len(m.group(0))
+        text = re.sub(r"(?<!\\)(?:\\\\)*%[^\n]*", mask_comment, text)
     return text.replace("|", " ")
 
 
@@ -177,8 +188,8 @@ def add(issues, code, severity, prose, match, message, **extra):
     issues.append(entry)
 
 
-def inspect(text: str, em_dash_limit) -> dict:
-    prose = prose_only(text)
+def inspect(text: str, em_dash_limit, *, tex: bool | None = None) -> dict:
+    prose = prose_only(text, tex=tex)
     issues: list[dict] = []
 
     for pattern in OPENING_FILLER + [r"需要(?:强调|指出|说明)的是|值得(?:注意|强调|一提)的是"]:
@@ -352,7 +363,10 @@ def main(argv=None) -> int:
         print(f"error: cannot read {a.path}: {exc}", file=sys.stderr)
         return 1
 
-    result = inspect(text, limit)
+    suffix = Path(a.path or "").suffix.lower()
+    tex = True if suffix in (".tex", ".ltx", ".latex") else (
+        False if suffix in (".md", ".markdown", ".txt") else None)
+    result = inspect(text, limit, tex=tex)
     if not a.quiet:
         print(json.dumps(result, indent=2, ensure_ascii=False) if a.format == "json" else render(result))
 

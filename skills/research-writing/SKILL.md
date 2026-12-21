@@ -1,127 +1,51 @@
 ---
 name: research-writing
-description: "Draft, rewrite, polish, compress, or translate research manuscript prose: full first drafts including results-pending ones, abstract, introduction, method and experiments sections, page fitting, and slides from a paper. Content before page fitting; never invents evidence. Assessing a manuscript belongs to research-review; answering reviewers belongs to research-rebuttal."
+description: "Draft, revise, polish, translate or shorten research manuscripts and paper-based slide text (论文写作、摘要、润色、翻译、压缩、结果待填初稿). Use for prose grounded in supplied materials. Reviewer responses belong to research-rebuttal."
 metadata:
   family: research
-  requires: research-core
   pipeline_stages: write
 ---
 
-# Paper Writing
+# Research Writing
 
-Load `research-core` first. Return the text in the user's format. This skill owns the words; it does not own the science.
+Deliver the requested text or file in the requested language and format. Preserve the author's scientific meaning, uncertainty, notation, citation keys and file boundaries. Use the smallest workflow that fits.
 
-## 1. Fix The Task
+## Choose the task
 
-Identify three things before writing:
-
-| Question | Why it changes the work |
+| Request | How to proceed |
 | --- | --- |
-| Which artifact and which part? | Whole draft, one section, one paragraph, a caption |
-| What phase is authorized? | Content draft, or fitting to a length |
-| What is supplied vs missing? | Determines what may be asserted |
+| Local polish or translation | Work from the passage and necessary context. Return only the edited passage when requested. Keep actors, negation, comparison direction, conditions, numbers, units and citation scope. |
+| Section draft or slide narrative | Give each paragraph or slide a purpose. Use [the section guide](references/section-guide.md) for the relevant part. If a deck is requested, carry the verified text into the available presentation workflow. |
+| Full manuscript or conflicting materials | Use [materials to draft](references/materials-to-draft.md) to reconcile the sources, write substantive sections and align claims from abstract through appendix. |
+| Compression or page fit | Use the stated limit and counting rules. Shorten repetition before cutting substance. Verify the actual count or build when feasible. |
 
-Then pick the mode:
+A venue name informs audience. Apply length requirements when requested or needed for submission. Respect explicit word limits in the delivered draft.
 
-- **Local edit** (`polish`, `润色`, one paragraph) — edit in place. No whole-paper analysis, no outline, no report.
-- **Section draft** — plan paragraph roles internally, then write.
-- **Whole manuscript** — follow §4.
-- **Compress / page fit** — follow §5.
-- **Translate** — follow §6.
-- **Slides from a paper** — this skill writes the beats and the words on each slide (see `references/section-guide.md` § Slides). Assembling the deck file is a layout task outside this family; figure placement is covered by `paper-figures`.
+## Keep the evidence intact
 
-Naming a venue does not impose a page limit. Read §5 only when fitting is requested.
+Map each central claim to the relevant source, version and setting. A supplied result may be faithfully reported. Independent verification requires a separate check. Where a plan conflicts with a run, describe what was planned and what was measured separately. If evidence is missing, continue with the portions it supports.
 
-## 2. Gather The Material
+- Explain the operation, what information it uses and why it might address the problem. Reserve empirical claims for observed findings. Preserve known failures, reversals, caveats, disclosures and protocol deviations.
+- When results are pending, write the motivation, method and planned evaluation. Keep dependent conclusions unwritten or explicitly conditional as requested. For table scaffolds use a defined `\emptycell` or an em dash with a legend for pending measurements. Mark failed and inapplicable cases separately. Zero is a value.
+- In a faithful translation or copyedit, preserve the meaning even if a source claim looks suspect. Flag a substantive conflict separately when the format permits. Avoid silently rewriting the science.
+- A local result cannot establish broad generalization. Do not add unsupported causal links, novelty claims, citations, significance, rankings or assurances of fairness.
 
-Read the supplied documents whole, not just their headings. Then sort the facts.
+**Example.** “在所测的两个数据集上，误差可能降低。” can become “The error may decrease on the two datasets evaluated.” Both the uncertainty and scope matter. “Consistently reduces error” loses both.
 
-| Material | You need |
-| --- | --- |
-| Problem and motivation | The actual unresolved question, not `X is important` |
-| Prior work | What the closest approach does and its limit |
-| Method | The operation, its inputs, and why it addresses the limit |
-| Evidence | Which comparison answers which question |
-| Setting | Dataset, protocol, and what the result does not cover |
+For sentence-level repairs, consult `research-core/references/prose-rules.md` when available. Use [exemplars](references/exemplars.md) only for a specific writing problem. Derive the new argument from the user's material and avoid borrowing distinctive wording.
 
-Then mark every fact's stage per `research-core` §1. Discrepancies between documents (two datasets described differently, an optimistic summary against an actual config) are resolved per fact from the most authoritative source; never blend two versions into a third. If a core choice is unresolved, state what you left out and continue with everything that does not depend on it.
+## Fit and verify
 
-## 3. The Writing Standard
+Cut repeated motivation, generic background, duplicate definitions and long transitions first. Move secondary details only when the bibliography, appendix and submission rules permit. Protect the mechanism, decisive comparisons, limitations, reproducibility details and required statements. If the limit conflicts with essential content, identify the tradeoff.
 
-Write from the science. Each paragraph carries one point, and its sentences are connected by the actual reason, consequence, evidence, or contrast between them.
+Read for logic before mechanics. Check each relevant number and citation against its source. For a larger draft, reconcile the abstract, contributions, tables, captions and conclusion. When results arrive, update every dependent claim within scope.
 
-Full sentence rules, repair table, and what not to "fix": `references/prose-rules.md` in the `research-core` skill directory (not under this skill).
+For longer edits or a requested style check, use the optional read-only checker. Resolve the script from this skill's directory and pass an absolute input path or `-` for stdin.
 
-Section roles, length heuristics, and per-section checklists: `references/section-guide.md`.
-
-Learning expression from real papers without copying them: `references/exemplars.md`.
-
-Hard prohibitions — these are what make a draft unusable:
-
-- No invented mechanism, citation, measurement, baseline, or claim of superiority.
-- No empirical claim before the evidence exists, including soft ones (`clearly outperforms`, `substantially better`).
-- No reviewer-facing argument inside the manuscript. Persuade with the science.
-- No `TBD`, no editing instructions, no placeholder commentary in the prose.
-
-## 4. From Materials To A Full Draft
-
-Content first, then align, then fit. Do not compress before the content exists, and do not leave the draft as an outline.
-
-When results are not available yet: write everything that does not depend on the missing outcome, leave missing values as placeholders, and leave the dependent analysis unwritten. A rationale for a mechanism is not a result, and it does not need a closing note that experiments are pending. Placeholders: `\emptycell` (defined once as `\textemdash`) or `—` in Markdown; `N/A` only for genuinely inapplicable. Missing, zero, failed, and not-applicable are four different states.
-
-Full workflow including conflicting materials, the results-pending variants, and the alignment gate: `references/materials-to-draft.md`.
-
-## 5. Compress And Fit
-
-Only when the user asks, supplies a limit, or wants a submission-ready file.
-
-For a new draft, exceed the limit freely first; fit afterwards.
-
-Cut in this order: repeated motivation → generic background → promotional adjectives → duplicate definitions → long transitions → implementation detail that can move to the appendix → secondary experiments → low-impact related work → caveats already in Limitations.
-
-Protect: the problem, the core insight, the mechanism, claim-supporting evidence, numbers and baseline names, limitations that bound the claim, required reproducibility and ethics details.
-
-Slightly over (≤10%): tighten wording. Substantially over: plan section-level cuts before rewriting.
-
-Keep a canonical file. Overwrite in place; no `v2`, no `final-final`.
-
-## 6. Translate
-
-Recover the propositions and their relations first, then compose in the target language. Preserve actors, operations, conditions, negation, comparison direction, quantities, units, citations, and uncertainty. Do not follow source clause order mechanically, and do not add a causal link the original did not state. Chinese-to-English is the common direction; the same rules apply in reverse.
-
-## 7. Check Before Delivering
-
-Read the result once as an argument, then run the mechanical check:
-
-```
-python -X utf8 scripts/check_prose.py <file>        # or: ... - (stdin)
+```bash
+python -X utf8 scripts/check_prose.py draft.tex
 ```
 
-`scripts/check_prose.py` is relative to this skill's base directory — `cd` there first or prefix the path; from the user's workspace it fails with `can't open file`.
+Inspect hits in context. Preserve technical terms and necessary hedging. The checker cannot judge evidence or enforce a venue word count. For requested build or fit verification, check the compiled artifact, references, overflow and page rules. Report only checks actually performed.
 
-It reports candidate defensive and mechanical patterns. Treat hits as prompts to inspect, not as errors — justified technical language stays. A clean run does not prove the writing is good.
-
-Then confirm:
-
-1. Every claim matches its evidence stage.
-2. Terminology is one canonical term per concept.
-3. Numbers, units, and citations are unchanged from the source unless the user authorized a change.
-4. The abstract's promises all appear in the body.
-5. Nothing was silently dropped from a supplied passage except what the task authorized.
-
-If LaTeX and a compiler are available, compile and check for errors, broken references, and overflowing tables. Page count is informational until fitting was requested.
-
-## Output
-
-**Text or file first**, then a short note. For a local edit: just the text. For a full artifact: the path, what changed materially, what checks ran, and the specific inputs still needed from the author.
-
-Do not report completion of the paper as completion of the science.
-
-## Boundaries
-
-- Judging the manuscript's claims and evidence → `research-review`.
-- Verifying citations and numbers against sources → `research-core` (evidence audit).
-- Finding papers to cite, or building the .bib → `research-search`, `research-literature`.
-- Answering reviewers → `research-rebuttal`.
-- Figures, tables, diagrams → `paper-figures`.
-- Template, page limit, anonymity, submission package → `venue-compliance`.
+Keep sources intact and edit the designated file when authorized. For a file delivery, give the path, material changes and any unresolved inputs. Keep editing notes outside manuscript prose.

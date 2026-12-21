@@ -166,7 +166,8 @@ def main(argv: list[str] | None = None) -> int:
     # The error check must precede any other interpretation: the error feed is a
     # structurally valid one-hit search result.
     for entry in entries:
-        if collapse_ws(entry.findtext("atom:title", namespaces=NS)) == "Error":
+        if (collapse_ws(entry.findtext("atom:title", namespaces=NS)) == "Error"
+                or "/api/errors" in entry.findtext("atom:id", "", NS)):
             reason = collapse_ws(entry.findtext("atom:summary", namespaces=NS))
             fail(f"arXiv returned an error feed: {reason or 'no reason given'}", code=3)
 
@@ -200,15 +201,13 @@ def main(argv: list[str] | None = None) -> int:
     # than let a broadened search be reported as a precise one.
     if echoed_query and " OR " in echoed_query and " AND " not in echoed_query:
         payload["query_warning"] = (
-            "arXiv expanded space-separated terms into OR, which matches far more than "
-            "intended. Use all:a+AND+all:b for conjunction, or all:%22exact+phrase%22 for "
-            "a phrase. Re-run before treating these hits as the search result."
+            "The echoed query uses OR. Check whether this was intended. "
+            "Use all:a+AND+all:b for conjunction, or all:%22exact+phrase%22 for a phrase."
         )
     if not records:
-        payload["note"] = (
-            "zero entries with HTTP 200 is arXiv's genuine no-match response, including for "
-            "an unknown ID in id_list; report it as 'not found in arXiv', not as a failure"
-        )
+        payload["note"] = ("arXiv reported no matches for this query."
+                           if payload["total_results"] == 0 else
+                           "Empty page. Check the total, offset and query before inferring no matches.")
     emit(payload, args.output)
     return 0
 

@@ -20,11 +20,11 @@
       "stages": ["intake", "question", "prior_art", "gap", "hypothesis", "design",
                  "pilot", "run", "analysis", "claim", "write", "red_team", "submit"],
       "entry": true,
-      "requires": ["research-core"]
+      "requires": []
     },
     {
       "name": "research-core",
-      "summary": "Shared evidence and scope contract; routing table",
+      "summary": "Claim and citation support audit, evidence standards and routing",
       "stages": ["claim"],
       "requires": []
     },
@@ -32,7 +32,7 @@
       "name": "research-ideation",
       "summary": "Judge and shape an idea into a testable claim",
       "stages": ["question", "hypothesis"],
-      "requires": ["research-core"]
+      "requires": []
     },
     {
       "name": "research-search",
@@ -44,43 +44,43 @@
       "name": "research-experiments",
       "summary": "Design, run and interpret experiments under a fixed protocol",
       "stages": ["design", "pilot", "run", "analysis"],
-      "requires": ["research-core"]
+      "requires": []
     },
     {
       "name": "research-literature",
-      "summary": "BibTeX: identifiers to entries, dedupe, validate, citation audit",
+      "summary": "Bibliography management, key checks and citation inventories",
       "stages": ["write"],
-      "requires": ["research-core"]
+      "requires": []
     },
     {
       "name": "research-writing",
       "summary": "Draft and revise manuscript prose from supplied material",
       "stages": ["write"],
-      "requires": ["research-core"]
+      "requires": []
     },
     {
       "name": "research-review",
-      "summary": "Severity-ranked review: will this survive refereeing?",
+      "summary": "Scientific review and revision comparison ranked by impact",
       "stages": ["red_team"],
-      "requires": ["research-core"]
+      "requires": []
     },
     {
       "name": "research-rebuttal",
       "summary": "Reviewer ledger, responses, revision plans",
       "stages": ["red_team", "write"],
-      "requires": ["research-core"]
+      "requires": []
     },
     {
       "name": "venue-compliance",
       "summary": "Submission package against one venue's current official rules",
       "stages": ["submit"],
-      "requires": ["research-core"]
+      "requires": []
     },
     {
       "name": "paper-figures",
       "summary": "Publication figures, tables and method diagrams",
       "stages": ["write"],
-      "requires": ["research-core"]
+      "requires": []
     }
   ]
 }

@@ -23,8 +23,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -83,12 +85,14 @@ def check_frontmatter(skill: Path, desc_cap: int = 500) -> str | None:
         text = raw.decode("utf-8")
     except UnicodeDecodeError as exc:
         return f"not valid UTF-8: {exc}"
-    if not text.startswith("---"):
+    lines = text.splitlines()
+    if not lines or lines[0] != "---":
         return "missing YAML frontmatter"
-    end = text.find("\n---", 3)
-    if end < 0:
+    try:
+        end = lines.index("---", 1)
+    except ValueError:
         return "unterminated frontmatter"
-    lines = text[3:end].splitlines()
+    lines = lines[1:end]
     fields: dict[str, str] = {}
     i = 0
     while i < len(lines):
@@ -97,6 +101,8 @@ def check_frontmatter(skill: Path, desc_cap: int = 500) -> str | None:
             key, _, rest = line.partition(":")
             k = key.strip()
             v = rest.strip()
+            if k in fields:
+                return f"duplicate frontmatter key: {k}"
             if v in (">", "|", ">-", "|-", ">+", "|+"):
                 buf: list[str] = []
                 i += 1
@@ -106,12 +112,16 @@ def check_frontmatter(skill: Path, desc_cap: int = 500) -> str | None:
                 sep = "\n" if v.startswith("|") else " "
                 fields[k] = sep.join(s for s in buf if s)
                 continue
-            fields[k] = _unquote(v)
+            if v.startswith(("'", '"')) and (len(v) < 2 or v[-1] != v[0]):
+                return f"unterminated frontmatter string: {k}"
+            fields[k] = _unquote(v).strip()
         i += 1
     if not fields.get("name"):
         return "frontmatter has no name"
     if fields["name"] != skill.name:
         return f'name "{fields["name"]}" does not match directory "{skill.name}"'
+    if len(skill.name) > 64 or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", skill.name):
+        return "use a lowercase hyphenated skill name of at most 64 characters"
     if not fields.get("description"):
         return "frontmatter has no description"
     if desc_cap > 0 and len(fields["description"]) > desc_cap:
@@ -122,9 +132,24 @@ def check_frontmatter(skill: Path, desc_cap: int = 500) -> str | None:
 
 
 def check_manifest(manifest: dict, skills: list[Path]) -> list[str]:
-    in_manifest = {s["name"] for s in manifest.get("skills", [])}
+    records = manifest.get("skills", [])
+    in_manifest = {s["name"] for s in records}
     on_disk = {p.name for p in skills}
     errs: list[str] = []
+    if len(in_manifest) != len(records):
+        errs.append("duplicate skill in manifest.json")
+    if "entrySkill" in manifest:
+        entries = [s for s in records if s.get("entry")]
+        if len(entries) != 1 or entries[0]["name"] != manifest["entrySkill"]:
+            errs.append("entrySkill must match the single entry in manifest.json")
+        else:
+            stages = set(entries[0]["stages"])
+            for rec in records:
+                if set(rec.get("stages", [])) - stages:
+                    errs.append(f"{rec['name']}: unrecognized stage in manifest.json")
+    for rec in records:
+        if set(rec.get("requires", [])) - in_manifest:
+            errs.append(f"{rec['name']}: unknown dependency in manifest.json")
     missing_in_manifest = sorted(on_disk - in_manifest)
     missing_on_disk = sorted(in_manifest - on_disk)
     if missing_in_manifest:
@@ -134,26 +159,60 @@ def check_manifest(manifest: dict, skills: list[Path]) -> list[str]:
     return errs
 
 
+def check_target(dest: Path, name: str) -> Path:
+    """Only replace a matching installation. Never recurse into a link or source."""
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name):
+        raise OSError(f"invalid skill name: {name!r}")
+    root = dest.resolve()
+    source = SKILLS_DIR.resolve()
+    target = root / name
+    if root.is_relative_to(source) or source.is_relative_to(target):
+        raise OSError(f"destination overlaps the source tree: {target}")
+    if target.is_symlink():
+        if target.exists() and not (target / "SKILL.md").is_file():
+            raise OSError(f"unrecognized link: {target}")
+    elif target.resolve() != target:
+        raise OSError(f"destination redirects elsewhere: {target}")
+    if target.exists() and (not (target / "SKILL.md").is_file()
+                            or check_frontmatter(target, 0)):
+        raise OSError(f"not a matching skill installation: {target}")
+    return target
+
+
 def install_skill(skill: Path, dest: Path, link: bool, force: bool) -> str:
-    target = dest / skill.name
-    if target.exists() or target.is_symlink():
-        if not force:
-            return f"skipped (exists): {skill.name}"
-        if target.is_symlink() or target.is_file():
-            target.unlink()
+    target = check_target(dest, skill.name)
+    exists = target.exists() or target.is_symlink()
+    if exists and not force:
+        return f"skipped (exists): {skill.name}"
+    # Prepare the complete package before moving any current installation.
+    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+        staged = Path(tmp) / "new"
+        if link:
+            os.symlink(skill.resolve(), staged, target_is_directory=True)
         else:
-            shutil.rmtree(target)
-    if link:
-        os.symlink(skill, target, target_is_directory=True)
-        return f"linked: {skill.name}"
-    shutil.copytree(skill, target, ignore=IGNORE)
-    return f"copied: {skill.name}"
+            shutil.copytree(skill, staged, ignore=IGNORE)
+        if exists:
+            previous = target.parent / (Path(tmp).name + ".previous")
+            target.rename(previous)
+        try:
+            staged.rename(target)
+        except OSError:
+            if exists:
+                previous.rename(target)
+            raise
+        if exists:
+            if previous.is_symlink():
+                previous.unlink()
+            else:
+                shutil.rmtree(previous)
+    return f"{'linked' if link else 'copied'}: {skill.name}"
 
 
 def uninstall(dest: Path, names: list[str]) -> int:
     removed = 0
-    for name in names:
-        target = dest / name
+    targets = [check_target(dest, name) for name in names]
+    for target in targets:
+        name = target.name
         if not (target.exists() or target.is_symlink()):
             print(f"not installed: {name}")
             continue
@@ -218,14 +277,19 @@ def main(argv=None) -> int:
         print(f"ok: {len(skills)} skills loadable, descriptions within the catalog cap")
         return 0
 
-    if args.uninstall:
-        names = [s["name"] for s in manifest["skills"]]
-        return uninstall(dest, names)
-
     if problems:
         for p in problems:
             sys.stderr.write(f"error: {p}\n")
         sys.stderr.write("refusing to install skills that will not load\n")
+        return 1
+
+    try:
+        if args.uninstall:
+            return uninstall(dest, [s.name for s in skills])
+        for skill in skills:
+            check_target(dest, skill.name)
+    except OSError as exc:
+        sys.stderr.write(f"error: {exc}\n")
         return 1
 
     dest.mkdir(parents=True, exist_ok=True)

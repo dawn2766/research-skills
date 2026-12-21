@@ -53,7 +53,7 @@ This states a storage rule and its logical consequence. It claims no accuracy ga
 
 ## Building Your Own Cards
 
-When the user supplies a paper PDF to learn from, produce one card per paper:
+When asked to build reusable cards, record the relevant technique for each selected paper. Keep these in the requested workspace.
 
 ```text
 # <Venue Year>

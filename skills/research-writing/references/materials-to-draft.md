@@ -14,7 +14,7 @@ Content first for a new paper. A venue name selects audience and format, not a l
 
 ## Read And Reconcile
 
-Read the whole supplied documents, in chunks if needed. Do not stop at headings and do not trust filenames.
+Read the relevant materials in full for a whole-paper draft, in chunks if needed. Identify any inaccessible sections. A filename alone cannot establish authority.
 
 Extract these roles — you do not need seven separate files:
 
@@ -32,7 +32,7 @@ Keep a compact internal map: fact, term, source location, evidence stage. Do not
 
 ### Conflicts
 
-Resolve per fact, using the latest explicit author decision and the applicable source evidence.
+Resolve per fact. Use author decisions for intended scope and naming. Use run records for what was measured. Preserve discrepancies when the evidence is insufficient.
 
 - A recently edited file does not override another experiment's actual configuration.
 - Keep versions separate; never blend two mechanisms or two score sets into a third.
@@ -68,7 +68,7 @@ Do not write that experiments demonstrate improvement, achieve a rank, validate 
 
 A rationale for a mechanism is not an observed benefit, and a passage explaining the rationale does not need a closing notice that experiments are unfinished.
 
-Placeholders: `\emptycell` (`\newcommand{\emptycell}{\textemdash}`) or `—`. `N/A` only for inapplicable. Never `TBD` or editing instructions in the prose. Keep the list of outstanding author inputs in the delivery message, not smeared through the draft.
+Use `\emptycell` (define once with `\newcommand{\emptycell}{\textemdash}`) or `—` for pending values and state the meaning in the legend. Reserve `N/A` for inapplicable cells and label failed runs separately. Never `TBD` or editing instructions in the prose. Keep the list of outstanding author inputs in the delivery message, not smeared through the draft.
 
 ### Explicit request for a complete pending draft
 

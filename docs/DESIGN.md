@@ -1,55 +1,44 @@
-# A research loop, not a checklist
+# How the research workflow makes decisions
 
-A checklist tells an agent to consider related work, then design an experiment,
-then write. The output looks complete and nothing in it can be wrong, because
-nothing in it is checked.
+## Select a deliverable before selecting a process
 
-This repository takes the opposite position. A research project is a sequence of
-**claims that can fail**, and the only thing worth automating is the record of
-which claim currently holds and on what evidence.
+The 11 skill directories are independent installation units. Their descriptions identify the work they own in English and Chinese. The main prompt contains the decisions needed for ordinary tasks. Specialized procedures, command details and writing exemplars load only when relevant.
 
-## The failure this prevents
+The distinction matters for a request such as “verify these citations.” Resolving a DOI tests identity. Checking keys tests whether the manuscript and bibliography agree. Checking a claim requires inspecting the passage. A user may want all three in one answer, with no file changes.
 
-An agent that can write will fill any gap in the story. Three ways:
+## Separate provenance from verdicts
 
-**Narrative smoothing.** A test that half-worked becomes "we validate that…".
-Nothing was rewritten dishonestly; each sentence is defensible in isolation. The
-paper as a whole asserts more than the evidence supports. This is invisible
-without a per-claim record, because the prose is the only artifact.
+Suppose a user supplies a table reporting 84%. A faithful edit can preserve the value. Checking the table verifies that the table reports 84%. Checking an independent run would support a different proposition. Each step needs the measurement's identity, including split, denominator and aggregation.
 
-**Guardrail erosion.** A constraint is relaxed once for a good reason, then
-again, and after five steps the claim rests on nothing. Each relaxation is
-individually justifiable. The defence is a history that shows the relaxations
-together.
+| Question | Record |
+| --- | --- |
+| Where did this statement come from? | Evidence stage in the working analysis — supplied, verified, proposed or unknown |
+| Does the citation substantiate this sentence? | Citation support — supported, partly, unsupported or unread |
+| How did the observation compare with the original prediction? | Preregistration comparison — yes, no or partial, with the observation |
+| What can the paper conclude? | Claim status — proposed, tested, supported, contradicted, inconclusive, scope_limited or retired |
 
-**Scale substitution.** When the science stalls, the output grows: more
-experiments, more related work, more sections. Volume reads as progress in every
-other kind of work, and reads the same here unless something distinguishes
-motion from advance.
+These classifications have no automatic one-to-one mapping. An accurate measurement can contradict a prediction. An article can report a precise number without supporting a causal explanation. A reader can verify an identity while lacking access to the relevant passage.
 
-## The three mechanisms
+## Make the rule as specific as the claim
 
-**A gate per stage.** Leaving a stage requires that stage's deliverable in the
-ledger. The gate checks records, never quality — `gate pass` means "the record
-exists", and every output says so. A gate that pretended to judge science would
-be a gate you learn to satisfy, which is worse than no gate.
+For a target of at least 5 percentage points, decide in advance how to treat uncertainty. The following example uses a paired 95% interval for the difference and a rule based on the interval bounds.
 
-**Pre-registration.** The decision rule is written before the run and compared
-after. This is the highest-value mechanism here, because it is the only one that
-cannot be satisfied after the fact. `matched no` is a first-class outcome, not an
-embarrassment.
+| Interval in percentage points | Decision on the 5-point target | What remains true |
+| --- | --- | --- |
+| [5.1, 7.2] | Supported | The lower bound meets the threshold. |
+| [1, 7] | Inconclusive | A positive effect is compatible with a gain smaller than the target. |
+| [−0.8, 4.9] | Contradicted | The upper bound misses the target. The sign remains unresolved. |
 
-**Evidence locators on claims.** A claim cannot reach a terminal status without a
-locator, and an asserted claim that is still `proposed` is a blocking finding.
-The tool refuses the write rather than warning, because warnings are what an
-agent optimises past.
+This is an illustrative rule. Choose the estimand, design and decision procedure for the actual question. A change based on observed data belongs in the exploratory record until tested prospectively.
 
-## What is explicitly not automated
+## What the ledger enforces
 
-Whether the science is right. Whether the baseline is strong enough. Whether the
-result is interesting. Those are judgement, and they live in
-`skills/research-pipeline/references/quality-bar.md` as standards to apply inside
-a stage, not as checks to pass.
+Normal advancement checks the stage being left. A pilot needs a recorded outcome and a current `keep` decision. A design registration must precede the recorded full run, and its comparison closes that sample. A claim linked to necessary predictions with `--prereg` needs matching observations to reach `supported`. A terminal status needs evidence. Changing the set of reported claims after drafting requires a return to the claim stage.
 
-The ledger's job is narrower: make it impossible to *forget* what you have not
-yet shown.
+A return to design retires the earlier protocol, baselines and predictions and requires fresh downstream work. A return to writing keeps earlier measurements, requires a revised draft and makes earlier reviews and submission checks historical. A venue change calls for a new checklist. Re-entry preserves old records for inspection. See [the state reference](../skills/research-pipeline/references/state.md) for details and legacy projects.
+
+The ledger checks recorded relationships. It cannot verify that a file supports the claim, that the linked predictions are exhaustive, that the analysis preceded exposure to results, or that the official rules were applied correctly. It is editable and is intended for one writer at a time. Keep source artifacts and any required independent registration or version history separately.
+
+## Test each layer
+
+The [walkthrough](WALKTHROUGH.md) exercises a failed prediction, a refused verdict, a flawed causal inference, revision and re-review. Its commands are replayed against the CLI, with expected return codes and final ledger assertions. [Behavioral cases](EVALUATION.md) test the decisions that require reading, scientific judgment and respect for the user's scope.

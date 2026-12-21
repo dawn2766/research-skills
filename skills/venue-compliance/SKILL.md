@@ -1,119 +1,49 @@
 ---
 name: venue-compliance
-description: "Check and prepare a submission package against one venue's exact rules: formatting, template use, page limit, anonymity and blinding, AI-use, ethics and reproducibility statements, PDF build, camera-ready. Verifies the current official call for the specific venue, year, and track. Rewriting the manuscript belongs to research-writing."
+description: "Check submission rules or prepare a manuscript package for a specific venue, year, track and stage (投稿合规、会议模板、页数限制、匿名审查、终稿). Covers author kits, PDF checks, disclosures and supplementary files. Scientific review belongs to research-review."
 metadata:
   family: research
-  requires: research-core
   pipeline_stages: submit
 ---
 
 # Venue Compliance
 
-Load `research-core` first. Compliance is mechanical and exact — a correct paper in the wrong format is rejected without review.
+Match the requested scope. A rules question needs a sourced answer. A package audit needs checks against actual files. Edit or build only within the requested scope. Preparing a package gives no authority to upload it, sign declarations or submit it.
 
-## 1. Pin The Target
+## 1. Identify the target
 
-Never check against a remembered rule. Establish, and state back to the user:
+Establish venue, year or cycle, track, paper type and stage (abstract, review, revision, camera-ready). Use project context first. If multiple targets remain plausible and their rules differ, ask only for the missing distinction. Continue independent file checks and label target-specific conclusions provisional.
 
-- Venue, **year**, **track** (main / findings / short / SoK / artifact / workshop), and stage (abstract, submission, revision, camera-ready).
-- The official source you are using for each rule.
+## 2. Verify applicable rules
 
-If the user gives only a venue name, ask for the year and track, or look up the current call. A paper target changes every cycle — page budgets, anonymity, and required statements all move.
+Use the exact cycle's official call, author instructions, updates and kit. For each applicable requirement record the source URL or document, section, date checked and actual rule. Distinguish mandatory requirements from recommendations. Apply the target track's explicit overrides to general rules. Quote unresolved conflicts between official sources and leave those checks unverified.
 
-## 2. Get The Rules From The Official Source
+- Capture the page or line budget, included sections, required placement, class options, bibliography style, fonts, dimensions, file limits and supplementary policy.
+- Check anonymity, self-citation, ethics, AI disclosure, limitations, data availability, reproducibility, conflicts and portal fields where applicable. Keep unknown author attestations open.
+- For deadlines identify the event, time zone and original timestamp before converting.
+- When browsing is unavailable or excluded, use the supplied documents and state their provenance and limits. Do not infer a rule from another cycle, a remembered policy or an example manuscript.
 
-Read the current call and author kit. Capture only what affects the artifact:
+## 3. Use the template safely
 
-| Item | What to record |
-| --- | --- |
-| Class / style files | Exact filenames and where they came from |
-| Page budget | Limit, what counts (references? appendix? acknowledgments?), and how it is measured |
-| Anonymity | Double-blind, single-blind, or open; what must be removed (names, acknowledgments, links, metadata) |
-| Required statements | Ethics, AI use, reproducibility, artifact, limitations, data availability |
-| Reference style | BibTeX style file, and whether `\cite` forms are checked |
-| Supplementary policy | Allowed? limited? reviewed? |
-| Submission mechanics | Portal, PDF/A or size limits, metadata fields, conflicts |
+Prefer the verified official kit. The [template cache](assets/templates/README.md) includes publisher and community copies, partial kits and historical examples. For example, the bundled ICCV sample names CVPR 2026. Check the actual venue, year and class options inside resolved files. Renaming an older style file does not update it.
 
-If the official page contradicts a bundled template, **the official page wins**. Note the discrepancy rather than silently choosing.
-
-## 3. Templates
-
-LaTeX template kits ship under `assets/templates/<VENUE>/`, one directory per venue. `assets/templates/download_log.txt` records one earlier fetch pass and is not a current inventory — the directory tree itself is authoritative.
-
-**They are a snapshot, not an authority.** A bundled kit is a starting point; the official author kit for *this* submission cycle is the requirement. Where they differ, the official kit wins.
-
-**Some files are pointers, not content.** Most venues ship the same publisher files (`acmart.cls`, `IEEEtran.cls`, `llncs.cls`, `ACM-Reference-Format.bst`, the sample PDFs). Those bytes are stored once under `assets/templates/_shared/`, and the redundant copies are three-line pointer files that *begin* with `# Identical to _shared/<hash>.<ext>`. Test at offset 0, not "contains": a doc that quotes the marker is not a pointer. `assets/templates/resolve_pointers.py <Venue> <dest>` copies a venue and replaces every pointer through `_shared/MANIFEST.json`.
-
-All commands in this section use paths relative to **this skill's base directory** — `cd` there first, or prefix each path with it.
-
-Consequences you must handle:
-
-- **Never treat a pointer as the file.** Copying `assets/templates/ACM/acmart.cls` into a project gives you a text comment, not a LaTeX class, and the build fails with a confusing error.
-- **Resolve it before use.** Run `assets/templates/resolve_pointers.py <Venue> <dest>`, which copies the venue and resolves every pointer through the manifest. To resolve one file by hand, look the path up in the manifest rather than parsing the stub:
-  ```bash
-  python -c "import json;m=json.load(open('assets/templates/_shared/MANIFEST.json',encoding='utf-8'));print(m['ACM/acmart.cls'])"
-  ```
-- **A venue that has a genuinely distinct version keeps a real file.** If a venue's `acmart.cls` differs from the common one, it is stored in full at that venue's path and that is the one to use — pointers exist only where the bytes are identical to another copy.
-
-**Find files without listing the tree.** The directory is large; never enumerate it recursively into context. List one level, or one venue:
+Some cached files are three-line pointers. Resolve a selected directory into a **new or empty working directory outside the template library**. Replace `<skill>` with the directory containing this file.
 
 ```bash
-ls assets/templates            # venue directories
-ls assets/templates/CVPR       # what this venue ships
+python "<skill>/assets/templates/resolve_pointers.py" CVPR work/cvpr-kit
 ```
 
-Resolve the actual file before using a name. A venue's directory mixes real files and pointers, so:
+The [resolver](assets/templates/resolve_pointers.py) checks pointer mappings and stored checksums before copying. These checks establish cache consistency only. Compare resolved files to the official kit before integrating them. Preserve existing manuscripts and avoid editing the installed cache.
 
-1. List only that venue's directory, or run `resolve_pointers.py` to get a directory that is all real files.
-2. A few venues ship a `README.md` with upstream notes; most do not.
-3. Use the exact filenames present in the preamble.
+## 4. Inspect the deliverable
 
-Do not name a style file from memory — a plausible-looking `\usepackage{iclr2027_conference}` when only a 2026 file exists fails the build. Verify the file exists, then use it.
+- Use the venue's build recipe in a working directory. Confirm the resulting PDF corresponds to the checked source. Inspect the build log for missing files, undefined citations, unresolved references and overfull boxes. If only a PDF is available, inspect it directly and leave source-only checks open.
+- Use `pdfinfo` or equivalent for metadata, dimensions and total pages. Inspect rendered pages for actual counted content, floats, clipping, fonts and required sections. If references are exempt, locate the end of counted text, including any figures on later pages. Report the exact overage. Preserve required margins and type sizes.
+- For anonymous review, inspect visible content and PDF text, metadata, annotations, link targets, filenames, acknowledgments, figures and supplements. A clean `pdftotext` search cannot exclude names embedded in images or metadata. Follow the specific self-citation policy.
+- For final copy, verify author order, affiliations, funding, publication identifiers, rights blocks and final class settings against supplied information and official instructions. Recheck limits and disclosures after edits.
 
-Copy the template into the project rather than editing it in place, and keep the class files alongside the `.tex` so the build is reproducible.
+## 5. Report the decision
 
-**Check the toolchain before promising a build.** Expect MiKTeX or TeX Live with `pdflatex`/`xelatex`/`latexmk`, plus `ctex` for Chinese, and Poppler (`pdftotext`, `pdfinfo`) for the anonymity grep. Verify rather than assume:
+For an audit, lead with blocking issues and identify the artifact inspected. Pair each rule and source with observed evidence (page, file or command result), status and fix. Use `pass` for verified matches, `fail` for observed violations, `unverified` for missing evidence and `waived` only for a documented exception from the applicable authority. A user preference can narrow the audit but cannot waive venue policy. Flag uninspected parts before giving any readiness conclusion.
 
-```bash
-pdflatex --version; xelatex --version; latexmk -v; pdftotext -v
-```
-
-Use `xelatex` or `latexmk -xelatex` for Chinese manuscripts. If MiKTeX is configured to auto-install packages, a missing package turns `pdflatex` into an interactive prompt that hangs an agent — run with `-interaction=nonstopmode` and, if it stalls, set `MIKTEX_AUTOINSTALL=0` and report the missing package instead of waiting. Use `pdfinfo` for page count and `pdftotext` to grep a built PDF for names and affiliations during the anonymity check.
-
-## 4. Build And Check
-
-Compile, then check in this order:
-
-1. **Compiles cleanly** — no errors. Warnings about references, labels, or overfull boxes are checked individually, not ignored.
-2. **Page count** — measure the way the venue measures. `pdfinfo paper.pdf | grep Pages`; if references or the appendix count, verify with them included.
-3. **Anonymity** — search the PDF and its metadata for author names, affiliations, emails, acknowledgments, funding, repository links, and "our previous work" self-references. `pdftotext paper.pdf - | grep -i <name>` and check `pdfinfo` metadata too.
-4. **Required statements** — present, correctly placed, within their own page allowance if they have one.
-5. **References** — style file applied; no `??` or unresolved citations.
-6. **Floats** — no figure or table pushed to a page that breaks the layout; captions attached.
-7. **Fonts and size** — not manually shrunk to fit; that is a compliance violation, not a fix.
-
-For an over-limit paper, report the overage in pages and hand it to `research-writing` for compression. Do not shrink fonts, margins, or `\vspace` beyond what the class allows.
-
-## 5. Camera-Ready
-
-Beyond the submission checks:
-
-- Remove line numbers and anonymization.
-- Fill in author block, affiliations, emails, ORCID if required.
-- Insert DOI, ISBN, copyright block, and conference metadata where the template expects them.
-- Acknowledge funding per the funder's requirement.
-- Confirm the class option is the final/camera-ready one.
-- Re-check page limits; some venues allow an extra page for camera-ready.
-
-## 6. Output
-
-Return a checklist with an explicit status per item — pass, fail, or not verifiable — and the exact command or location of the evidence. State the source and date of every rule you applied.
-
-Do not claim a package is compliant on the basis of a remembered requirement or a template's default. If you could not verify a rule against the official source, say `unverified` and name what the user must confirm.
-
-## Boundaries
-
-- Compressing content to fit → `research-writing`.
-- Deciding whether the science is sound → `research-review`.
-- Authoring figures → `paper-figures`.
-- A deadline or format rule supplied by the user overrides this skill's defaults.
+In an authorized `research-pipeline` project, record the verified target with `venue` and applicable checks with `checklist`, including evidence. Recheck affected items when the target, kit or files change. Avoid claiming that a ledger gate certifies compliance.

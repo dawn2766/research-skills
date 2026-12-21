@@ -38,9 +38,9 @@ Read at most the cards that answer your actual questions. No card is mandatory. 
 | HCI | `chi-2024-constrained-highlighting.md` |
 | Cross-venue style study | `transformer-writing-style.md` |
 
-## User-Designated Exemplars
+## Detailed exemplars
 
-`vggt.md` and `llava-4d.md` are recognized by the user as personally useful. Prefer them when the writing question matches; that preference does not make either paper a universal model or activate a custom paper format.
+Use `vggt.md` for related output quantities and `llava-4d.md` for dynamic representations. Honor the current author’s selection and formatting preferences.
 
 ## Using A Card
 

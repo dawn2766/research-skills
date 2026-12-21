@@ -11,8 +11,11 @@ input untouched.
 from __future__ import annotations
 
 import argparse
+import os
 import re
+import shutil
 import sys
+import tempfile
 from collections import OrderedDict
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -23,6 +26,9 @@ from _common import (  # noqa: E402
     FIELD_ORDER,
     citation_key,
     format_pages,
+    normalize_authors,
+    normalize_doi,
+    _Macro,
     parse_bibtex_document_file,
     parse_bibtex_file,
     render_entry,
@@ -73,81 +79,63 @@ class BibTeXFormatter:
         fixed = dict(entry)
         fields = OrderedDict(entry['fields'])
 
-        # Normalise page ranges: strip `pp.`, use an en-dash range, and expand
-        # abbreviated end pages. Idempotent, unlike a blanket hyphen replace.
-        if 'pages' in fields:
-            fields['pages'] = format_pages(fields['pages'])
-
-        # Fix DOI (remove URL prefix if present)
-        if 'doi' in fields:
-            doi = fields['doi'].strip()
-            doi = re.sub(r'^https?://(?:dx\.)?doi\.org/', '', doi, flags=re.IGNORECASE)
-            doi = re.sub(r'^doi:\s*', '', doi, flags=re.IGNORECASE)
-            fields['doi'] = doi.strip()
-
-        # Fix author separators (semicolon or ampersand to 'and')
-        if 'author' in fields:
-            author = fields['author']
-            author = author.replace(';', ' and')
-            author = author.replace(' & ', ' and ')
-            # Clean up multiple 'and's
-            author = re.sub(r'\s+and\s+and\s+', ' and ', author)
-            author = re.sub(r'\s+', ' ', author).strip()
-            fields['author'] = author
+        # Classic BibTeX styles expect ASCII hyphens for page ranges.
+        if 'pages' in fields and not isinstance(fields['pages'], _Macro):
+            fields['pages'] = format_pages(fields['pages']).replace('\u2013', '--')
+        if 'doi' in fields and not isinstance(fields['doi'], _Macro):
+            fields['doi'] = normalize_doi(fields['doi'])
+        if 'author' in fields and not isinstance(fields['author'], _Macro):
+            fields['author'] = normalize_authors(fields['author'])
 
         fixed['fields'] = fields
         return fixed
 
     def deduplicate_entries(self, entries: List[Dict]) -> List[Dict]:
-        """
-        Remove duplicate entries based on DOI or citation key.
-
-        Args:
-            entries: List of entry dictionaries
-
-        Returns:
-            List of unique entries
-        """
-        seen_dois = set()
-        seen_keys = set()
-        unique_entries = []
-
+        """Group by DOI or identical metadata. Keys alone cannot identify a work."""
+        groups = {}
         for entry in entries:
-            doi = entry['fields'].get('doi', '').strip().lower()
-            key = entry['key']
+            fields = entry['fields']
+            doi = normalize_doi(fields.get('doi', '')).casefold()
+            if re.fullmatch(r'10\.\d{4,}/\S+', doi):
+                identity = ('doi', doi)
+            elif fields.get('title') and fields.get('year') and fields.get('author'):
+                identity = ('fields', entry['type'], tuple(sorted(
+                    (k, v, isinstance(v, _Macro)) for k, v in fields.items()
+                )))
+            else:
+                identity = ('unknown', len(groups))
+            groups.setdefault(identity, []).append(entry)
 
-            # Check both before mutating either set so a key-duplicate does not poison seen_dois.
-            if doi and doi in seen_dois:
-                print(f'Duplicate DOI found: {doi} (skipping {key})', file=sys.stderr)
-                continue
-            if key in seen_keys:
-                print(f'Duplicate citation key found: {key} (skipping)', file=sys.stderr)
-                continue
-
-            if doi:
-                seen_dois.add(doi)
-            seen_keys.add(key)
-            unique_entries.append(entry)
-
+        unique_entries = []
+        used = set()
+        for group in groups.values():
+            first = group[0]
+            # When a key was reused for another paper, prefer an available
+            # alias of this work. Unresolved conflicts are checked before saving.
+            key = next((e['key'] for e in group if e['key'] not in used), first['key'])
+            used.add(key)
+            unique_entries.append({**first, 'key': key})
+            if len(group) > 1:
+                keys = ', '.join(e['key'] for e in group)
+                print(f'Duplicates: {keys} -> {key} (first record retained)', file=sys.stderr)
         return unique_entries
 
     @staticmethod
     def _disambiguate_keys(entries: List[Dict]) -> List[Dict]:
-        """Append suffixes ('b'..'z', then '27', '28', ...) to colliding keys."""
+        """Avoid both earlier assignments and later unsuffixed base keys."""
         out = []
-        used: Dict[str, int] = {}
+        bases = {entry['key'] for entry in entries}
+        counters = {}
+        used = set()
         for entry in entries:
-            base = entry['key']
-            if base in used:
-                used[base] += 1
-                count = used[base]
+            base = key = entry['key']
+            while key in used or (key != base and key in bases):
+                count = counters.get(base, 0) + 1
+                counters[base] = count
                 suffix = chr(ord('a') + count) if count < 26 else str(count + 1)
-                updated = dict(entry)
-                updated['key'] = f'{base}{suffix}'
-                out.append(updated)
-            else:
-                used[base] = 0
-                out.append(entry)
+                key = base + suffix
+            used.add(key)
+            out.append({**entry, 'key': key})
         return out
 
     def rekey_entries(self, entries: List[Dict], disambiguate: bool = True) -> List[Dict]:
@@ -229,6 +217,8 @@ class BibTeXFormatter:
         # them: they are re-emitted, or the write is refused below.
         entries, preserved, dropped = parse_bibtex_document_file(filepath)
 
+        if dropped and output is None:
+            print('Warning: partial preview only. Unrepresented input:', *dropped, sep='\n', file=sys.stderr)
         if dropped and output is not None:
             print('Error: refusing to write: input contains text this formatter '
                   'cannot represent and would delete:', file=sys.stderr)
@@ -249,21 +239,17 @@ class BibTeXFormatter:
             print('Fixing common issues...', file=sys.stderr)
             entries = [self.fix_common_issues(e) for e in entries]
 
-        # Assign unsuffixed base keys before deduplicating so cross-source duplicates collapse.
-        if rekey:
-            print('Rewriting citation keys...', file=sys.stderr)
-            entries = self.rekey_entries(entries, disambiguate=not deduplicate)
-
-        # Deduplicate
         if deduplicate:
-            print('Removing duplicates...', file=sys.stderr)
-            original_count = len(entries)
             entries = self.deduplicate_entries(entries)
-            removed = original_count - len(entries)
-            if removed > 0:
-                print(f'Removed {removed} duplicate(s)', file=sys.stderr)
-            if rekey:
-                entries = self._disambiguate_keys(entries)
+            if not rekey and len({e['key'] for e in entries}) < len(entries):
+                print('Error: different records share a citation key. Resolve the collision '
+                      'or use --rekey and review the manuscript references.', file=sys.stderr)
+                return None
+        if rekey:
+            updated = self.rekey_entries(entries)
+            for before, after in zip(entries, updated):
+                print(f"Key: {before['key']} -> {after['key']}", file=sys.stderr)
+            entries = updated
 
         # Sort
         if sort_by:
@@ -279,13 +265,23 @@ class BibTeXFormatter:
         if output is None:
             return output_content
 
+        target = Path(output).resolve()
+        pending = None
         try:
-            with open(output, 'w', encoding='utf-8') as f:
+            with tempfile.NamedTemporaryFile(mode='w', dir=target.parent, delete=False,
+                                             encoding='utf-8', newline='\n') as f:
+                pending = Path(f.name)
                 f.write(output_content)
+            if target.exists():
+                shutil.copymode(target, pending)
+            os.replace(pending, target)
             print(f'Successfully wrote {len(entries)} entries to {output}', file=sys.stderr)
         except OSError as e:
             print(f'Error writing file: {e}', file=sys.stderr)
             sys.exit(1)
+        finally:
+            if pending is not None and pending.exists():
+                pending.unlink()
 
         return output_content
 
@@ -317,13 +313,13 @@ def main():
         '--deduplicate', '--remove-duplicates',
         dest='deduplicate',
         action='store_true',
-        help='Remove duplicate entries'
+        help='Keep first record per DOI or exact author/year/title-bearing metadata match'
     )
 
     parser.add_argument(
         '--rekey',
         action='store_true',
-        help="Rewrite citation keys to this skill's shared scheme before deduplicating"
+        help="Rewrite citation keys to this skill's shared scheme after deduplicating"
     )
 
     parser.add_argument(
@@ -352,6 +348,9 @@ def main():
     if not Path(args.file).is_file():
         print(f'Error: Input file not found: {args.file}', file=sys.stderr)
         sys.exit(1)
+
+    if args.output and Path(args.output).exists() and Path(args.output).samefile(args.file):
+        parser.error('output points to the input file. Use --in-place for a reviewed update.')
 
     destination = args.file if args.in_place else args.output
 

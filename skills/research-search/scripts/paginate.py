@@ -13,7 +13,7 @@ Every walk here:
 - steps by the page size the response actually reported, never an assumed one
 - stops on this API's terminator (Europe PMC may omit the next cursor or echo it
   on an empty page; bioRxiv also stops at its reported total)
-- reconciles retrieved against the expected total and **exits 4 on a shortfall**
+- reconciles retrieved against the expected total and **exits 4 on a mismatch**
 - refuses to exceed --max-records / --max-calls, and says so rather than
   truncating quietly
 
@@ -21,8 +21,7 @@ Every walk here:
     python3 paginate.py --api europepmc --query 'SRC:"PPR" AND "organoid"' --max-records 200
     python3 paginate.py --api openalex --query 'filter=publication_year:2024' --dry-run
 
-Needs network access. No credentials required for bioRxiv, medRxiv, Europe PMC,
-Crossref, or OpenAlex; OPENALEX_API_KEY raises the OpenAlex daily budget.
+Live queries need network access. Check each service's current access limits.
 """
 
 from __future__ import annotations
@@ -37,6 +36,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -367,6 +367,7 @@ def walk(
     urls: list[str] = []
     state = api.initial_state
     seen_notes: set[str] = set()
+    seen_ids: set[str] = set()
 
     while True:
         if reconciliation.pages >= max_calls:
@@ -401,15 +402,33 @@ def walk(
             fail(str(error))
 
         reconciliation.pages += 1
-        if page.total is not None and reconciliation.expected is None:
-            reconciliation.expected = page.total
+        if page.total is not None:
+            if reconciliation.expected is None:
+                reconciliation.expected = page.total
+            elif page.total != reconciliation.expected:
+                reconciliation.inconsistent = True
+                reconciliation.note(f"total changed from {reconciliation.expected} to {page.total}")
+        # A repeated page can exactly match the reported count while hiding
+        # missing records. Check work IDs only where each record is a work
+        # (e.g. a preprint feed may legitimately repeat a DOI for revisions).
+        id_field = {"openalex": "id", "crossref": "DOI"}.get(api.name)
+        if id_field:
+            for record in page.records:
+                record_id = record.get(id_field) if isinstance(record, dict) else None
+                if record_id:
+                    identifier = str(record_id).casefold()
+                    if identifier in seen_ids:
+                        reconciliation.inconsistent = True
+                        reconciliation.note(f"repeated {id_field} on page {reconciliation.pages}")
+                        break
+                    seen_ids.add(identifier)
         for note in page.notes or []:
             if note not in seen_notes:
                 seen_notes.add(note)
                 reconciliation.note(note)
 
         records.extend(page.records)
-        if page.next_state is None:
+        if page.next_state is None or reconciliation.inconsistent:
             break
         state = page.next_state
         time.sleep(api.delay)
@@ -488,7 +507,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.dry_run:
         try:
-            first_url = api.build_url(args.query, api.initial_state, args.page_size)
+            first_url = api.build_url(args.query, api.initial_state, min(args.page_size, args.max_records))
         except RuntimeError as error:
             fail(str(error))
         emit(
@@ -502,6 +521,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
+    started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     records, reconciliation, urls = walk(
         api,
         args.query,
@@ -518,7 +538,11 @@ def main(argv: list[str] | None = None) -> int:
                 urllib.parse.urlsplit(redact_url("https://provenance.invalid/?" + args.query)).query
                 if args.api in {"openalex", "crossref"} else args.query
             ),
-            "provenance": {"urls": urls, "delay_seconds": api.delay},
+            "provenance": {
+                "started_utc": started, "urls": urls, "delay_seconds": api.delay,
+                "page_size": args.page_size, "max_calls": args.max_calls,
+                "max_records": args.max_records,
+            },
             "reconciliation": reconciliation.as_dict(),
             "records": records,
         },
@@ -526,13 +550,9 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     if not reconciliation.ok:
-        # Exit 4 is reserved for the unexplained case: the walk terminated on its
-        # own and still came up short, which means records went missing. A bound
-        # the caller set is not a failure and exits 0 with the partiality recorded.
         fail(
-            f"reconciliation failed: the walk ended on its own but retrieved "
-            f"{reconciliation.retrieved} of {reconciliation.expected}. Records are missing -- "
-            "say so before drawing any conclusion from this result.",
+            f"reconciliation failed: retrieved {reconciliation.retrieved}, "
+            f"expected {reconciliation.expected}. Inspect counts, IDs and notes before use.",
             code=4,
         )
     if reconciliation.stopped_at_limit:

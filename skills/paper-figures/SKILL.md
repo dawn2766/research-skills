@@ -1,152 +1,44 @@
 ---
 name: paper-figures
-description: "Create and fix scientific figures, tables, charts, and method or architecture diagrams for research papers and slides: multi-panel and ablation plots, booktabs tables, matplotlib plots with error bars, publication color and layout, SVG, TikZ, and PDF/PNG export. Every number and arrow must match the supplied data and the described method. Deciding what to measure belongs to research-experiments."
+description: "Create or audit scientific plots, result tables, method diagrams and captions for papers, posters or slides (科研绘图、消融图、三线表、模型架构图、图注). Use for visualizing existing data and methods. Experimental design belongs to research-experiments."
 metadata:
   family: research
-  requires: research-core
+  pipeline_stages: write
 ---
 
 # Paper Figures
 
-Load `research-core` first. A figure is evidence, not decoration. Its first job is to be correct; its second is to be readable.
+Identify the comparison, distribution or mechanism the reader needs to see. Preserve the requested medium, language and size. For a visual audit, report defects by panel, cell or connector and give the smallest correction. For creation, deliver the requested asset and enough source information to regenerate it. Use `research-core` if available for a broader claim audit.
 
-This skill owns every visual deliverable in a research artifact: quantitative plots, tables, and structural diagrams, plus the figure asset that goes into a deck or poster. Pick the section by what the figure has to prove, not by the tool you like.
+## Establish what the figure can show
 
-| The figure must show | Section |
+- Trace values to the supplied table, run or paper location. Match dataset, split, metric definition and direction, units, protocol, budget and aggregation before ranking. Separate incompatible comparisons. Distinguish percentage points from relative changes.
+- Identify the independent unit and count. Keep paired observations together. Label the interval type and calculation (SD, SE, confidence level, bootstrap unit). Never infer significance from error-bar overlap or pool reported error widths by averaging them.
+- Distinguish zero, missing, failed and unmeasured. Preserve missingness in the visual and explain exclusions. If only a screenshot is available, use legible labels. Mark any requested digitization approximate. For a design with no observations, use a labeled schematic or empty layout.
+- If figures disagree with logs or prose, identify the conflicting values and sources before choosing one. Keep raw inputs unchanged.
+
+## Choose a representation
+
+| Reader's question | Useful representation and checks |
 | --- | --- |
-| Numbers, a comparison, a trend, a distribution | §1–§3, make with §6 |
-| Tabulated values | §4 |
-| The method, an architecture, or a data flow | §5 |
-| Checking any of the above before delivery | §7 |
+| Which methods differ? | Dot and interval plot, paired points or grouped bars. Bars include zero and the full error range. |
+| How does a metric change? | Line for ordered observations. Disclose smoothing, retain raw variation and avoid bridging missing observations. Use a log axis only for positive values. |
+| How variable are the results? | Show replicates for small samples. For boxes or violins, define the summary and sample size. |
+| Which settings trade off cost and performance? | Scatter. Name each optimization direction and mark only observed nondominated settings. |
+| What do the outputs look like? | Matched examples with consistent transforms, crop and scale. Give the selection rule and include relevant failures. |
+| What are the exact values? | Table with units, direction and consistent precision per column. State the tie rule, mark missing cells and restrict best-value emphasis to comparable rows. Use `booktabs` for LaTeX when allowed. |
+| How does the method work? | Editable SVG or TikZ. Trace each input to its outputs, including conditions, tensor shapes where useful, training-only losses and frozen components. Mark proposed or uncertain links. |
 
-## 1. Choose The Figure From The Claim
+## Generate and inspect
 
-State the sentence the figure must support before drawing anything. If you cannot, the figure has no job.
-
-| Job | Right form |
-| --- | --- |
-| Compare methods on one metric | Grouped bar, or a table if exact values matter |
-| Show a trend or scaling behavior | Line, with the x-axis in the natural scale (log if the trend is power-law) |
-| Show spread over runs | Strip or box over seed runs, not a bare mean |
-| Show a trade-off | Scatter, or a Pareto plot with the frontier marked |
-| Show a method's structure | Block diagram with data flow (§5) |
-| Show where a method looks | Qualitative grid with a stated selection rule |
-| Show a distribution | Histogram, violin, or empirical CDF |
-| Show a composition over time | Stacked area, or a stream graph when the total varies |
-| Show a per-sample breakdown | Heatmap or matrix, ordered by something the reader can name |
-| Show many settings at once | Small multiples, shared axes |
-
-Do not use a figure for a handful of numbers that a sentence or a table states better.
-
-## 2. Truthfulness Rules
-
-These are not negotiable.
-
-- **Take every value from the supplied data.** Never estimate a bar height from a screenshot or invent a plausible number.
-- **Axis baseline.** Bars start at zero. Truncating a bar axis to magnify a difference misrepresents it; if the difference is small, show it honestly or use a different form.
-- **Error bars** state what they are — std, standard error, min-max over N runs — in the caption or axis label.
-- **No smoothing that hides variance.** If you smooth, show the raw trace or say so.
-- **Qualitative examples follow a stated selection rule**, and include failures when the claim is general. Do not pick only favorable examples.
-- **Diagrams match the described method.** Do not add a module that the text does not describe, and do not omit one it does.
-- **Every visual difference must mean something.** Color must not show a dimension the data does not have.
-
-## 3. Design For The Reader
-
-- One message per figure. If the panel does not support the message, cut it.
-- Caption states the object, the setting, and the takeaway. A reader should get the point from figure and caption alone.
-- Label axes with quantity and unit. The reader should not need the text to read the plot.
-- Legible at final print size: check font size after scaling to column width, not on screen at 100%.
-- Colorblind-safe palette; do not encode a dimension by red/green alone. Distinguish series by shape or line style as well as color when there are more than three.
-- Consistent visual language across all figures in one paper: same metric name, same palette, same marker per method.
-- Do not use 3D effects, gradients, shadows, or heavy gridlines; they add ink without adding information.
-- Prefer vector output (PDF/SVG) for plots and diagrams. Raster only for photographs.
-
-## 4. Tables
-
-- `booktabs`: `\toprule`, `\midrule`, `\bottomrule`; no vertical rules.
-- One precision per column, matching the measurement. Do not print six decimals because the pipeline produced them.
-- Bold the actual best value under one stated convention; mark ties and incomparable protocols explicitly.
-- Unknown cells stay blank or use the paper's placeholder — never `0`, and never bold a blank as best.
-- Fit to the text width by adjusting column widths and wrapping headers, not by shrinking the font below the body size.
-- Caption above the table for LaTeX conventions; state what the comparison is.
-
-## 5. Method And Architecture Diagrams
-
-A method diagram is part of the argument, so the topology is a claim about the method.
-
-**Content.**
-
-- Show the data flow: what goes in, what each block computes, what comes out.
-- Label tensors with shape or semantics where it matters.
-- Keep the topology faithful to the text. If the pipeline has a branch on a condition, draw the branch.
-- Distinguish what is trained from what is frozen, and what is a loss from what is a pathway; if the reader cannot tell, the diagram is wrong.
-
-**Form.**
-
-- One direction of flow — left to right, or top to bottom. Do not mix.
-- Align blocks on a grid. Arrows orthogonal; no diagonal connectors, no crossing lines where a re-layout avoids them.
-- Every arrow touches its endpoints. A label sits on a mask, never on the line.
-- One visual channel carries one meaning: fill for role, stroke for boundary, not both for something else.
-- Keep 4–9 nodes per diagram. Above that, split it or use a two-level diagram.
-- Prefer borders to shadows, radii to gradients, and deletion to documentation. If a block can be removed without the reader losing information, remove it.
-- Do not render diagrams as screenshots of default tool output: the default autolayout of any diagram tool propagates its spacing, not your argument.
-
-**Output.** Hand-write SVG or use TikZ when the artifact is LaTeX, so the figure stays editable and version-controllable. Follow the paper's existing type and rules if it has them.
-
-## 6. Making The File
-
-Pick the tool from the output, not from habit:
-
-| Need | Use |
-| --- | --- |
-| Quantitative plot | matplotlib, exported to PDF |
-| Data-driven chart from a table or CSV | `scripts/plot_figure.py` (this skill) |
-| Diagram inside a LaTeX paper | TikZ, or hand-written SVG converted to PDF |
-| Editable vector for later revision | SVG or PDF |
-| Figure at final size for a slide or poster | Regenerate at the target width; see below |
-
-For any plotting code, write it to a file in the working directory so the figure can be regenerated, and record the data source. A figure you cannot regenerate is a liability at revision time.
-
-**A figure placed at a size it was not designed for does not survive.** A plot authored at 3.4 in and placed at 12 in carries 3× oversized type; design the matplotlib figure at the final width instead, so its fonts match the surrounding body text:
+For a simple CSV use [plot_figure.py](scripts/plot_figure.py) with Python, matplotlib and pandas. Replace `<skill>` with the directory containing this file. Run from the project so all data and output paths stay there.
 
 ```bash
-python scripts/plot_figure.py bar data.csv --x method --y accuracy --yerr std \
-    --ylabel "Accuracy (%)" --width 12 --out fig/acc.pdf --also png
+python "<skill>/scripts/plot_figure.py" bar data.csv --x method --y accuracy_pct --yerr sd_pct --ylabel "Accuracy (%)" --width 3.4 --out fig/accuracy.pdf --also png
 ```
 
-Prefer PDF/SVG for vector plots and PNG only for raster content; an intermediate tool that rasterizes on export will otherwise destroy the type. Then check the rendered result at final size, not the inserted dimensions — text inside a picture can still be unreadable.
+- `bar` takes one row per category and optional `--series` combination. `--yerr` is a symmetric half-width in the same units. For equally weighted replicates, `--aggregate mean` explicitly averages values without error bars. For missing combinations or asymmetric intervals, use a custom plot or table.
+- `line` takes one numeric x per observation per series. Use separate series for runs. `box` takes raw replicate rows. For `scatter --frontier`, the defaults are `--x-goal min --y-goal max`.
+- The script exports PDF plus requested formats. Width and height are in inches. Use `--font` with an installed family for Chinese labels. For more complex figures, preserve the rendering code or editable source and record data transformations.
 
-`scripts/plot_figure.py` produces publication-ready single and grouped figures with consistent styling, a colorblind-safe palette, correct error bars, and PDF/SVG/PNG output from a CSV. Read its `--help` for the exact interface; run it rather than copying matplotlib boilerplate, so every figure in a paper shares one style.
-
-`scripts/` is relative to this skill's base directory — `cd` there first, or prefix the script path.
-
-**Pick the interpreter by capability, not by habit.** The plotting stack is often absent from the interpreter an agent defaults to. On Windows the bare name `python` may resolve to a Microsoft Store stub that cannot import anything, so establish which interpreter actually ran before trusting a failure. Probe before writing a long script:
-
-```bash
-python -c "import sys, matplotlib, pandas; print(sys.executable, 'can plot')"
-```
-
-Other interpreters (`python3`, `py -3`) are worth trying only where they exist; on Windows `python3` is usually the Store stub and `py` may be absent.
-
-Use the **absolute path** of whichever interpreter prints `can plot` for the rest of the task, so every later call hits the same interpreter. If none works and the user has a specific Python in mind, ask for its path rather than guessing. Do not install into a managed runtime to paper over this. If no interpreter can plot, say so and deliver the script for the user to run rather than substituting a lower-quality path.
-
-When a script cannot express the figure, write your own but reuse the same palette and rcParams conventions, and keep the script.
-
-## 7. Check Before Delivering
-
-1. Every number traces to the supplied data; spot-check several.
-2. No axis truncation misrepresents a difference.
-3. Legend, labels, and units are complete and match the text's terminology.
-4. Text is legible at final size.
-5. Colors are distinguishable and accessible.
-6. Caption states the takeaway and the error-bar definition.
-7. The diagram matches the described method, including branches and frozen parts.
-8. Files are in the requested format and render at the target width.
-
-## Boundaries
-
-- Deciding which comparison is worth plotting, and what a result can show → `research-experiments`.
-- Writing the caption's surrounding prose, or the text that cites the figure → `research-writing`.
-- Poster and multi-column conference layout → outside this family. This skill stops at the figure asset; a poster class file and its page geometry are a layout concern.
-- Slide deck construction → outside this family. This skill stops at the figure asset.
-- Diagrams authored as text rather than drawn → outside this family if the environment provides that capability; quantitative plots stay here.
+Inspect the rendered output at placement size. Check labels, units, glyphs, clipping, legend overlap, panel scales and alignment. Use a second cue such as shape or line style when color carries a comparison. Check plotted values, intervals, table highlights and arrows against the source. The caption should identify the setting, evidence and warranted takeaway. If rendering or inspection was unavailable, state exactly what remains unchecked.

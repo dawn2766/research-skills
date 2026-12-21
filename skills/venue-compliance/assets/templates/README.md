@@ -1,6 +1,6 @@
 # CCF Conference LaTeX Templates
 
-This directory contains LaTeX templates for CCF-recommended conferences. Templates are downloaded from official conference websites, publisher repositories, or community-maintained GitHub repos.
+This directory caches LaTeX kits and partial examples from conference websites, publisher repositories and community projects. Check the target cycle's official author instructions before using any file. A folder name does not establish a kit's provenance or validity for that venue.
 
 **Note:** Most conferences use publisher templates (ACM acmart, IEEEtran, Springer LNCS, etc.) which are shared across many conferences. Only conferences with distinctive per-conference templates have dedicated folders with their own files.
 
@@ -20,11 +20,11 @@ A venue whose file genuinely differs keeps a **real** file at its own path — f
 
 To use a template:
 
-1. Copy the venue directory into your project, resolving every pointer as you go:
+1. Resolve the selected directory into a new or empty location outside this library.
    ```bash
    python path/to/templates/resolve_pointers.py CVPR my_paper
    ```
-   The bundled `resolve_pointers.py` copies the venue directory and replaces **every** pointer with its real bytes. It reads `_shared/MANIFEST.json`, so it covers pointers of every extension and in nested subdirectories (`.tex`, `.cls`, `.sty`, `.bst`, `.bib`, `.dtx`, `.ins`, `.png`, `.pdf`, `Makefile`, `sec/*`), not just a few globbed extensions.
+   The bundled `resolve_pointers.py` checks each pointer against `_shared/MANIFEST.json` and the stored SHA-256 digest before copying. It handles every extension and nested subdirectories. A checksum match confirms consistency with the cached bytes only.
 2. Confirm no pointer is left behind — every remaining file should be real content. This works on Linux/macOS and in Git Bash:
    ```bash
    grep -rl '^# Identical to _shared/' my_paper
@@ -35,7 +35,7 @@ To use a template:
      (Get-Content $_.FullName -TotalCount 1) -like '# Identical to _shared/*' }
    ```
    Both commands must print nothing.
-3. Compile as usual (e.g. `pdflatex main && bibtex main && pdflatex main && pdflatex main`).
+3. Verify the resolved class, year, preamble and required companion files against the official kit. Compile with the supplied build instructions.
 
 `_shared/MANIFEST.json` maps every pointer path to its target. That manifest is the authority: resolve a pointer through it rather than trusting the file's own first line, and never assume a path listed above is real content because it is listed. `resolve_pointers.py` resolves only pointers — real venue files are copied verbatim and never overwritten.
 
@@ -91,7 +91,7 @@ venue-compliance/assets/templates/
 |   |-- main.bib
 |   |-- ieeenat_fullname.bst
 |   |-- sec/
-|-- ICCV/                          # ICCV 2026 (CVF/TheCVF, same as CVPR)
+|-- ICCV/                          # CVPR 2026 sample under an ICCV folder, verify against the ICCV kit
 |   |-- iccv.sty                   # same bytes as CVPR's cvpr.sty
 |   |-- cvpr.sty                   # the sample does \usepackage{cvpr}; TeX resolves by filename
 |   |-- main.tex / preamble.tex / rebuttal.tex
@@ -157,14 +157,16 @@ venue-compliance/assets/templates/
 |-- ACL/ / EMNLP/ / NAACL/ / COLING/ / CoNLL/
 ```
 
-## Verified Template Download Sources
+## Historical source notes
+
+These notes are leads for locating upstream files. They do not document current venue approval or a complete verification history.
 
 | Conference | Source | URL |
 |-----------|--------|-----|
 | AAAI 2026 | GitHub (community) | github.com/lizhemin15/AAAI-2026-Latex-Unified |
 | NeurIPS 2026 | Official (Jan 2026) | media.neurips.cc / github.com/EmAstro/LaTeX-templates |
 | ICML 2026 | Official (Oct 2025) | media.icml.cc/Conferences/ICML2026 |
-| CVPR/ICCV 2026 | CVF (TheCVF) | github.com/cvpr-org/author-kit |
+| CVPR 2026 | CVF (TheCVF) | github.com/cvpr-org/author-kit |
 | ECCV 2026 | GitHub (paolo-favaro) | github.com/paolo-favaro/paper-template |
 | IJCAI 2026 | Official (Dec 2025) | ijcai.org (FormattingGuidelines-IJCAI-ECAI-26.zip) |
 | ICLR 2026 | GitHub (emeryberger) | github.com/emeryberger/iclr-tex |
@@ -231,7 +233,7 @@ venue-compliance/assets/templates/
 \usepackage{icml2026}
 ```
 
-### CVPR / ICCV 2026
+### CVPR 2026
 ```latex
 \documentclass[10pt,twocolumn,letterpaper]{article}
 \usepackage[review]{cvpr} % Use \usepackage{cvpr} for camera-ready

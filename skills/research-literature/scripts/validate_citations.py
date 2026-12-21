@@ -6,7 +6,10 @@ Validate BibTeX files for accuracy, completeness, and format compliance.
 
 import sys
 import re
-import requests
+try:
+    import requests
+except ModuleNotFoundError:
+    requests = None
 import argparse
 import json
 import time
@@ -17,8 +20,8 @@ from urllib.parse import quote
 
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
 
-from _common import parse_bibtex_file as _parse_bibtex_file  # noqa: E402
-from _common import read_text_file  # noqa: E402
+from _common import normalize_authors, normalize_doi, parse_bibtex_document_file, parse_bibtex_file  # noqa: E402
+from _citations import collect_citations, iter_blocks  # noqa: E402
 
 # Typical reference-list lengths, as (minimum, typical maximum, display name).
 #
@@ -51,10 +54,9 @@ class CitationValidator:
     """Validate BibTeX entries for errors and inconsistencies."""
 
     def __init__(self):
-        self.session = requests.Session()
-        self.session.headers.update({
-            'User-Agent': 'CitationValidator/1.0 (Citation Management Tool)'
-        })
+        self.session = requests.Session() if requests is not None else None
+        if self.session is not None:
+            self.session.headers.update({'User-Agent': 'CitationValidator/1.0 (Citation Management Tool)'})
         self.venue_standards = VENUE_STANDARDS
 
         # Required fields by entry type
@@ -86,7 +88,7 @@ class CitationValidator:
         Returns:
             List of entry dictionaries
         """
-        return _parse_bibtex_file(filepath)
+        return parse_bibtex_file(filepath)
     
     def validate_entry(self, entry: Dict) -> Tuple[List[Dict], List[Dict]]:
         """
@@ -184,7 +186,7 @@ class CitationValidator:
         # Check author format
         if 'author' in fields:
             author = fields['author']
-            if ';' in author or '&' in author:
+            if normalize_authors(author) != author:
                 errors.append({
                     'type': 'invalid_author_format',
                     'field': 'author',
@@ -205,6 +207,9 @@ class CitationValidator:
             (True, metadata) when registered, (False, None) on resolver 404,
             or (None, None) when the lookup could not be completed.
         """
+        if self.session is None:
+            return None, None
+        doi = normalize_doi(doi)
         # Ask the registration agency, not the publisher. A HEAD request to
         # doi.org follows the redirect to the publisher, and several publishers
         # answer HEAD with 403 or 405 behind a bot check -- which made a
@@ -272,7 +277,7 @@ class CitationValidator:
         # Check for duplicate DOIs
         doi_map = defaultdict(list)
         for entry in entries:
-            doi = entry['fields'].get('doi', '').strip().lower()
+            doi = normalize_doi(entry['fields'].get('doi', '')).casefold()
             if doi:
                 doi_map[doi].append(entry['key'])
         
@@ -331,42 +336,14 @@ class CitationValidator:
         Returns:
             List of cited citation keys, or None when the file could not be read.
         """
-        # Try the encodings a Windows editor may have used: UTF-8 (with or
-        # without BOM) first, then the GBK/cp936 default for a Chinese locale.
-        # Failing open to "0 citations" would certify a manuscript never read.
+        path = Path(filepath)
         try:
-            content = read_text_file(filepath)
-        except (OSError, UnicodeDecodeError) as e:
-            print(f'Error reading manuscript file {filepath}: {e}', file=sys.stderr)
+            rows = collect_citations(iter_blocks(path), "auto", is_tex=path.suffix.lower() == ".tex",
+                                     include_nocite=True)
+        except (OSError, UnicodeDecodeError) as error:
+            print(f'Error reading manuscript file {filepath}: {error}', file=sys.stderr)
             return None
-        
-        is_tex = Path(filepath).suffix.lower() == '.tex'
-        if is_tex:
-            content = re.sub(r'(?<!\\)%.*$', '', content, flags=re.M)
-
-        cited_keys = set()
-
-        # 1. LaTeX / BibLaTeX citations with optional arguments and capitalized variants.
-        latex_matches = re.findall(
-            r'\\(?:no)?(?:paren|text|auto|super|foot|title|author|smart|full)?cite[a-zA-Z]*\*?'
-            r'\s*(?:\[[^\]]*\]\s*){0,2}\{([^}]+)\}',
-            content,
-            flags=re.IGNORECASE,
-        )
-        for match in latex_matches:
-            for key in match.split(','):
-                key = key.strip()
-                if key:
-                    cited_keys.add(key)
-
-        # 2. Markdown / Pandoc citations: @key or [@key1; @key2] (skipped on .tex files).
-        if not is_tex:
-            md_matches = re.findall(r'(?<![a-zA-Z0-9_.\\-])@([a-zA-Z0-9_\-:]+)', content)
-            for key in md_matches:
-                if key and not key.isdigit():
-                    cited_keys.add(key)
-
-        return list(cited_keys)
+        return sorted({row["key"] for row in rows})
 
     def validate_file(self, filepath: str, check_dois: bool = False, min_count: Optional[int] = None, venue: Optional[str] = None, manuscript_filepath: Optional[str] = None) -> Dict:
         """
@@ -383,14 +360,19 @@ class CitationValidator:
             Validation report dictionary
         """
         print(f'Parsing {filepath}...', file=sys.stderr)
-        entries = self.parse_bibtex_file(filepath)
-        
+        entries, _, dropped = parse_bibtex_document_file(filepath)
+        parse_errors = [{
+            'type': 'unsupported_bibtex',
+            'severity': 'high',
+            'message': f'Unsupported or malformed BibTeX, check manually: {snippet}'
+        } for snippet in dropped]
+
         if not entries:
             return {
                 'filepath': filepath,
                 'total_entries': 0,
                 'valid_entries': 0,
-                'errors': [{
+                'errors': parse_errors or [{
                     'type': 'empty_bibtex_file',
                     'severity': 'high',
                     'message': f'BibTeX file {filepath} has no valid entries.'
@@ -404,7 +386,7 @@ class CitationValidator:
         
         print(f'Found {len(entries)} entries', file=sys.stderr)
         
-        all_errors = []
+        all_errors = parse_errors
         all_warnings = []
         
         # Validate each entry
@@ -442,6 +424,19 @@ class CitationValidator:
                             'severity': 'medium',
                             'message': f'Entry {entry["key"]}: DOI lookup inconclusive; retry or verify manually: {doi}'
                         })
+                    elif is_valid and metadata and metadata.get('title') and entry['fields'].get('title'):
+                        local = entry['fields']['title']
+                        registered = metadata['title']
+                        # TeX, markup, title revisions and translations can all
+                        # cause differences. Flag for review, never auto-replace.
+                        if re.sub(r'\W+', '', local.casefold()) != re.sub(r'\W+', '', registered.casefold()):
+                            all_warnings.append({
+                                'type': 'doi_title_mismatch',
+                                'entry': entry['key'],
+                                'doi': doi,
+                                'severity': 'medium',
+                                'message': f'Entry {entry["key"]}: compare title "{local}" with DOI record "{registered}".'
+                            })
                     elif is_valid is False:
                         doi_errors.append({
                             'type': 'invalid_doi',
@@ -533,7 +528,7 @@ class CitationValidator:
                     })
                     
                 # Unused references: defined in BibTeX but not cited in manuscript
-                unused_keys = [key for key in bib_keys if key not in cited_keys]
+                unused_keys = sorted(bib_keys.difference(cited_keys))
                 manuscript_results['unused_keys'] = unused_keys
                 for key in unused_keys:
                     all_warnings.append({
@@ -648,7 +643,7 @@ def main():
     
     parser.add_argument(
         '--venue',
-        help='Enforce citation standards for a specific venue (e.g. nature, neurips, review)'
+        help='Show a rough reference-count heuristic for a venue (advisory only)'
     )
     
     parser.add_argument(
@@ -662,16 +657,22 @@ def main():
         print(f'Error: Input file not found: {args.file}', file=sys.stderr)
         sys.exit(1)
     
+    if args.check_dois and requests is None:
+        parser.error("--check-dois requires requests. Omit this flag for offline validation.")
+
     # Validate file
     validator = CitationValidator()
-    report = validator.validate_file(
-        args.file, 
-        check_dois=args.check_dois,
-        min_count=args.min_count,
-        venue=args.venue,
-        manuscript_filepath=args.manuscript
-    )
-    
+    try:
+        report = validator.validate_file(
+            args.file,
+            check_dois=args.check_dois,
+            min_count=args.min_count,
+            venue=args.venue,
+            manuscript_filepath=args.manuscript
+        )
+    except (OSError, UnicodeDecodeError) as error:
+        parser.error(f"cannot read bibliography: {error}")
+
     # Print summary
     print('\n' + '='*60)
     print('CITATION VALIDATION REPORT')

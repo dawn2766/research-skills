@@ -1,14 +1,14 @@
-# CCF Venue Map
+# Venue families and CCF lookup
 
-Routing aid: map a venue to its family and tier before choosing writing priorities or review criteria. This is not a substitute for the current official call.
+Use the table for likely audiences and evidence priorities. A family label alone cannot establish a rank or a submission requirement.
 
-## Tier Accuracy Rule
+## Verify a CCF tier
 
-State the tier only when you know it. `CCF-A`, `CCF-B`, `CCF-C` refer to the China Computer Federation recommended list; a venue's tier can change between editions and differs by track.
+1. Identify the exact publication, main conference or track, and the requested edition of the recommended list. For a historical question use the applicable edition and check any local assessment rules supplied by the user.
+2. Check the [China Computer Federation directory](https://www.ccf.org.cn/Academic_Evaluation/By_category/) or an official edition supplied by the user. Verify its edition, field, full name, abbreviation and category. A draft revision and a published list can differ.
+3. Cite the edition and the matching entry or page. Disambiguate journal and conference versions. If the entry cannot be verified, report the unresolved tier. A workshop does not inherit the main event's classification automatically.
 
-- If a venue is not on this map and you are unsure of its tier, write `tier unverified`. Do not guess upward.
-- A workshop, poster track, or journal track may have a different tier from the main conference.
-- Never use tier as a proxy for acceptance difficulty, and never tell a user their paper "fits" a venue because of tier alone.
+When comparing venues, explain fit using scope, audience and evidence expectations. Avoid predicting acceptance from tier.
 
 ## Families And Writing Priorities
 
@@ -24,16 +24,6 @@ State the tier only when you know it. `CCF-A`, `CCF-B`, `CCF-C` refer to the Chi
 | Graphics / Visualization / Multimedia | SIGGRAPH, IEEE VIS, ACM MM, VR | Visual evidence quality, user or perceptual evaluation |
 | Theory | STOC, FOCS, SODA, LICS | Statement, assumptions, proof correctness, relation to prior bounds |
 
-## Tier Reference (verify per edition)
+## Submission checks
 
-**CCF-A, commonly listed:** AAAI, NeurIPS, ICML, ICLR, CVPR, ICCV, ACL, SIGMOD, VLDB, ICDE, SIGKDD, SIGIR, SOSP, OSDI, ASPLOS, ISCA, MICRO, HPCA, FAST, EuroSys, SC, SIGCOMM, MobiCom, INFOCOM, NSDI, CCS, S&P, USENIX Security, NDSS, CRYPTO, EUROCRYPT, ICSE, FSE, ASE, ISSTA, PLDI, POPL, OOPSLA, CAV, FM, CHI, CSCW, UbiComp, UIST, SIGGRAPH, IEEE VIS, ACM MM, VR, STOC, FOCS, WWW.
-
-**Tier moved between editions — state the edition.** `IJCAI` was CCF-A through the 2022 edition and is CCF-B in the seventh (2026) edition, which also promoted `ICLR` to CCF-A; `ECCV` is CCF-B in both. Older advice and older papers still say "IJCAI is CCF-A", so naming the edition is the only way to avoid contradicting a source the user trusts.
-
-**Not CCF-A, commonly listed:** ECCV, plus EMNLP and NAACL (siblings of ACL), follow their own classification; ECCV is often CCF-B. ICASSP, ICME, ICPR, CIKM, DASFAA, ECML-PKDD, ICDM, ICPP, IPDPS, ICDCS, WSDM, SenSys, MobiSys, CoNEXT, RAID, CHES, PKC, TCC, ICRA, IROS, MICCAI, ATC-adjacent venues, HotNets, HotStorage, VEE, SoCC, MSST, RTAS, and conference-specific workshops are generally **not** CCF-A. Confirm each individually before advising.
-
-Rule capture and precedence: `venue-compliance` §2. Deadlines and page budgets change every year; do not carry a remembered value into a new submission cycle.
-
-## Venue Templates
-
-LaTeX template kits for these venues ship with `venue-compliance` under `assets/templates/`. Resolve the exact class, `.sty`, and `.bst` from that directory rather than naming a version from memory.
+For deadlines, anonymity, page limits and templates, check the official instructions for the target year, track and phase. The optional `venue-compliance` skill includes cached templates and their resolver. Verify the edition and contents before use.

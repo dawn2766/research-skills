@@ -16,6 +16,7 @@ Run: python -X utf8 -B test_citation_tool_regressions.py
 from __future__ import annotations
 
 import subprocess
+import importlib.util
 import sys
 import tempfile
 import unittest
@@ -75,7 +76,8 @@ REFS_BIB = """@article{A2020,
 def run(script: str, *args: str) -> subprocess.CompletedProcess:
     """Run one tool as the user would; stdout/stderr decoded as UTF-8."""
     return subprocess.run(
-        [sys.executable, "-X", "utf8", "-B", str(SCRIPTS / script), *args],
+        [sys.executable, *(["-S"] if sys.flags.no_site else []),
+         "-X", "utf8", "-B", str(SCRIPTS / script), *args],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -222,6 +224,23 @@ class TestMissingInputFile(unittest.TestCase):
 
 
 class TestFormatBibtexRegressions(unittest.TestCase):
+    def test_macro_values_and_page_ranges_survive_repeated_formatting(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "refs.bib"
+            path.write_text('@string{who = "Team"}\n@string{link = "10.1000/example"}\n'
+                            '@misc{A,author=who,doi=link,title={Work},pages={1234-5}}\n',
+                            encoding="utf-8")
+            original = path.read_bytes()
+            self.assertEqual(run("format_bibtex.py", str(path), "-o", str(path)).returncode, 2)
+            self.assertEqual(original, path.read_bytes())
+            for _ in range(2):
+                proc = run("format_bibtex.py", str(path), "--in-place")
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                text = path.read_text(encoding="utf-8")
+                self.assertIn("= who,", text)
+                self.assertIn("= link", text)
+                self.assertIn("{1234--1235}", text)
+
     def test_rekey_and_deduplicate_collapses_cross_source_duplicates(self):
         bib_text = (
             "@article{src1,\n  author = {Smith, Alice},\n  title = {Neural Scaling},\n  year = {2023}\n}\n\n"
@@ -342,7 +361,123 @@ class TestAuditCitationSupportRegressions(unittest.TestCase):
         self.assertNotIn("`notacite`", result.stdout)
 
 
+class TestResearchIntegrity(unittest.TestCase):
+    def test_rekey_dedup_keeps_distinct_papers_with_the_same_prefix(self):
+        bib_text = "".join(
+            f"@misc{{{key},author={{Smith, A}},year=2024,title={{Neural {word}}},doi={{10.1000/{key}}}}}\n"
+            for key, word in [("a", "Scaling"), ("b", "Networks")]
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            bib = Path(tmp) / "refs.bib"
+            bib.write_text(bib_text, encoding="utf-8")
+            result = run("format_bibtex.py", str(bib), "--rekey", "--deduplicate")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("Smith2024Neural,", result.stdout)
+            self.assertIn("Smith2024Neuralb,", result.stdout)
+            self.assertIn("10.1000/b", result.stdout)
+            self.assertIn("b -> Smith2024Neuralb", result.stderr)
+            bib.write_text(bib_text.replace("@misc{b,", "@misc{a,"), encoding="utf-8")
+            before = bib.read_bytes()
+            result = run("format_bibtex.py", str(bib), "--deduplicate", "--in-place")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(bib.read_bytes(), before)
+
+    def test_unsupported_fields_never_silently_disappear(self):
+        for field in ['title = "first" # "second"', 'title={one}, title={two}']:
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as tmp:
+                bib = Path(tmp) / "refs.bib"
+                bib.write_text(REFS_BIB + "@misc{other, year=2021, " + field + "}", encoding="utf-8")
+                before = bib.read_bytes()
+                result = run("format_bibtex.py", str(bib), "--in-place")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(bib.read_bytes(), before)
+                result = run("validate_citations.py", str(bib))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Unsupported or malformed BibTeX", result.stdout)
+
+    def test_preserve_group_authors_and_offline_validation_without_packages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bib = Path(tmp) / "refs.bib"
+            bib.write_text(r"@misc{A, author={{A \& B; Group};Smith, Alice}, title={T}, year=2023}", encoding="utf-8")
+            result = run("format_bibtex.py", str(bib), "--in-place")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(r"{A \& B; Group} and Smith, Alice", bib.read_text(encoding="utf-8"))
+            offline = subprocess.run(
+                [sys.executable, "-S", "-B", str(SCRIPTS / "validate_citations.py"), str(bib)],
+                capture_output=True,
+            )
+            self.assertEqual(offline.returncode, 0, offline.stdout + offline.stderr)
+
+    def test_key_checks_and_ledger_agree_on_pandoc_citations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bib, md = Path(tmp) / "refs.bib", Path(tmp) / "paper.md"
+            bib.write_text(REFS_BIB.replace("A2020", "A").replace("B2021", "B.21"), encoding="utf-8")
+            md.write_text("第一项 [@A]。另一项 [-@B.21]。第一项 [@A]。\n"
+                          "\n~~~\n[@example]\n~~~\n", encoding="utf-8")
+            result = run("validate_citations.py", str(bib), "--manuscript", str(md))
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+            self.assertIn("Actual unique citations in manuscript: 2", result.stdout)
+            ledger = run("audit_citation_support.py", str(md), str(bib), "--format", "tsv")
+            self.assertEqual(ledger.returncode, 0, ledger.stderr)
+            self.assertEqual(ledger.stdout.count("\t第一项 [@A]。\t"), 2)
+            self.assertIn("\t另一项 [-@B.21]。\t", ledger.stdout)
+
+    def test_no_false_numeric_or_ambiguous_resolution(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bib, md = Path(tmp) / "refs.bib", Path(tmp) / "paper.md"
+            bib.write_text(REFS_BIB, encoding="utf-8")
+            md.write_text("Result [2].", encoding="utf-8")
+            result = run("audit_citation_support.py", str(md), str(bib), "--style", "numeric")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("resolve via .bbl", result.stdout)
+            self.assertNotIn("no matching entry", result.stdout)
+            self.assertNotIn("A2020", result.stdout)
+            bib.write_text(REFS_BIB.replace("B2021", "A2020"), encoding="utf-8")
+            md.write_text("Result [@A2020].", encoding="utf-8")
+            result = run("audit_citation_support.py", str(md), str(bib))
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("duplicate bibliography key", result.stderr)
+
+
+@unittest.skipUnless(importlib.util.find_spec("requests"), "requests not installed")
 class TestDoiToBibtexRegressions(unittest.TestCase):
+    def test_standalone_record_distinguishes_provider_words_and_month_macros(self):
+        sys.path.insert(0, str(SCRIPTS))
+        from unittest.mock import MagicMock
+        from doi_to_bibtex import DOIConverter
+
+        converter = DOIConverter()
+        for month, expected in (("June", "{June}"), ("jun", "jun"), ("{jun}", "{jun}")):
+            with self.subTest(month=month):
+                content = ("@misc{A,title={A},year=2023,pages={770–778},publisher=IEEE,doi={10.1000/a},month="
+                           + month + "}").encode()
+                converter.session.get = MagicMock(return_value=MagicMock(
+                    status_code=200, headers={}, content=content))
+                entry = converter.doi_to_bibtex("10.1000/a")
+                self.assertIn("month         = " + expected + ",", entry)
+                self.assertIn("publisher     = {IEEE}", entry)
+                self.assertIn("pages         = {770--778}", entry)
+
+    def test_resolved_but_different_doi_rejected_and_title_conflict_flagged(self):
+        sys.path.insert(0, str(SCRIPTS))
+        from unittest.mock import MagicMock
+        from doi_to_bibtex import DOIConverter
+        from validate_citations import CitationValidator
+
+        converter = DOIConverter()
+        converter.session.get = MagicMock(return_value=MagicMock(status_code=200, headers={},
+            content=b"@misc{A, title={T}, doi={10.1000/another}}"))
+        self.assertIsNone(converter.doi_to_bibtex("10.1000/original"))
+
+        validator = CitationValidator()
+        validator.verify_doi = MagicMock(return_value=(True, {"title": "Another paper"}))
+        with tempfile.TemporaryDirectory() as tmp:
+            bib = Path(tmp) / "refs.bib"
+            bib.write_text("@misc{A, title={T}, year=2020, doi={10.1000/a}}", encoding="utf-8")
+            report = validator.validate_file(str(bib), check_dois=True)
+        self.assertIn("doi_title_mismatch", [w["type"] for w in report["warnings"]])
+        self.assertEqual(report["errors"], [])
+
     def test_utf8_fallback_when_charset_absent(self):
         sys.path.insert(0, str(SCRIPTS))
         from unittest.mock import MagicMock

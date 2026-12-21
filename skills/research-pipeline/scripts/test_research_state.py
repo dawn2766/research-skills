@@ -74,6 +74,7 @@ class TestInitAndAdvance(Base):
         self.q()
         run(self.p, "advance", str(self.p), "--to", "question")
         self.assertEqual(self.state()["stage"], "question")
+
     def test_cannot_skip_or_rewind_with_advance(self):
         self.q()
         run(self.p, "advance", str(self.p), "--to", "question")
@@ -234,9 +235,10 @@ class TestLoopStages(Base):
         self.seek("venue", p, "--name", "ICLR", "--year", "2027", "--track", "main",
                   "--source", "https://iclr.cc/call", "--checked", "2026-11-28")
         for item in ("page limit", "anonymity", "ai statement"):
-            self.seek("checklist", p, "--item", item, "--status", "pass")
+            self.seek("checklist", p, "--item", item, "--status", "pass", "--evidence", "report:1")
         state = self.state()
         self.assertEqual(state["stage"], "submit")
+        self.seek("gate", p)
         # one history row per transition: intake->...->submit is 13 hops
         self.assertEqual(len(state["history"]), 13)
         self.assertTrue(all(h["gate"] in ("pass", "advisory") for h in state["history"]),
@@ -283,7 +285,7 @@ class TestGapHonesty(Base):
         run(p, "advance", p, "--to", "question")
         run(p, "advance", p, "--to", "prior_art")
         run(p, "prior", p, "--work", "A", "--relation", "closest", "--locator", "d")
-        run(p, "prior", p, "--work", "B", "--relation", "background", "--locator", "d")
+        run(p, "prior", p, "--work", "B", "--relation", "background", "--locator", "e")
         run(p, "advance", p, "--to", "gap")
         run(p, "gap", p, "--text", "assumed", "--status", "assumed")
         proc = run(p, "gate", p, "--json")
@@ -301,7 +303,7 @@ class TestGapHonesty(Base):
         run(p, "advance", p, "--to", "question")
         run(p, "advance", p, "--to", "prior_art")
         run(p, "prior", p, "--work", "A", "--relation", "closest", "--locator", "d")
-        run(p, "prior", p, "--work", "B", "--relation", "background", "--locator", "d")
+        run(p, "prior", p, "--work", "B", "--relation", "background", "--locator", "e")
         run(p, "advance", p, "--to", "gap")
         run(p, "gap", p, "--text", "assumed", "--status", "assumed")
         run(p, "advance", p, "--to", "hypothesis")
@@ -483,6 +485,170 @@ class TestAuditRegressions(Base):
         run(p, "review", p, "--round", "1", "--blocking", "2", "--major", "1")
         run(p, "review", p, "--action", "resolve", "--blocking", "2")
         self.assertEqual(self.state()["reviews"][0]["blocking_resolved"], 2)
+
+
+class TestEvidenceAndReentry(Base):
+    def execute(self, command, *flags, expect=0):
+        return run(self.p, *command.split(), str(self.p), *flags, expect=expect)
+
+    def test_duplicate_doi_and_empty_verified_basis(self):
+        self.execute("prior", "--work", "Title", "--relation", "closest", "--locator", "10.1000/AB")
+        self.execute("prior", "--work", "Alias", "--relation", "background",
+                     "--locator", "https://doi.org/10.1000/ab", expect=2)
+        self.execute("gate", "--stage", "prior_art", expect=1)
+        self.execute("gap", "--text", "matched test missing", "--status", "verified", expect=2)
+        self.execute("gap", "--text", "matched test missing", "--status", "verified", "--basis", "  ", expect=2)
+        self.assertFalse(self.state()["gap"])
+
+    def test_latest_pilot_decides_and_full_run_needs_outcome(self):
+        for verdict, expected in (("keep", 0), ("revise", 1), ("kill", 1)):
+            self.execute("run", "--phase", "pilot", "--command", "sample", "--outcome", "small n",
+                         "--verdict", verdict)
+            self.execute("gate", "--stage", "pilot", expect=expected)
+        self.execute("run", "--phase", "full", "--command", "measure", "--seed", "0")
+        self.execute("gate", "--stage", "run", expect=1)
+
+    def test_prediction_cannot_be_rewritten_or_backfilled(self):
+        self.execute("prereg add", "--prediction", "gain >=5 pp", "--decision-rule", "lower >=5 pp")
+        self.execute("claim add", "--text", "gain >=5 pp", "--prereg", "P1", "--asserted")
+        self.execute("claim set", "--id", "C1", "--status", "supported", "--evidence", "R1", expect=2)
+        self.execute("prereg compare", "--id", "P1", "--observed", "6 pp", "--matched", "yes", expect=2)
+        self.execute("run", "--phase", "full", "--command", "measure", "--seed", "0", "--outcome", "2 pp")
+        self.execute("prereg add", "--prediction", "gain >=1 pp", "--decision-rule", "lower >=1 pp", expect=2)
+        self.execute("prereg compare", "--id", "P1", "--observed", "2 pp [1,3]", "--matched", "no")
+        self.execute("prereg compare", "--id", "P1", "--observed", "6 pp", "--matched", "yes", expect=2)
+        self.execute("claim set", "--id", "C1", "--status", "supported", "--evidence", "R1", expect=2)
+        self.execute("claim set", "--id", "C1", "--status", "contradicted", "--evidence", "R1")
+        self.execute("gate", "--stage", "claim")
+        self.assertEqual(self.state()["prereg"][0]["matched"], "no")
+        self.execute("run", "--phase", "full", "--command", "another", "--seed", "1",
+                     "--outcome", "6 pp", expect=2)
+        self.assertEqual(len(self.state()["runs"]), 1)
+
+    def test_proposed_claim_cannot_reuse_earlier_evidence(self):
+        self.execute("claim add", "--text", "result")
+        self.execute("claim set", "--id", "C1", "--evidence", "R1")
+        self.execute("advance", "--to", "analysis", "--force", "--note", "import")
+        self.execute("back", "--to", "run", "--reason", "split overlap")
+        self.execute("claim set", "--id", "C1", "--status", "supported", expect=2)
+        self.execute("claim set", "--id", "C1", "--status", "tested", "--evidence", "R2")
+        self.assertEqual(self.state()["claims"][0]["evidence"], ["R2"])
+
+    def test_reported_claim_change_requires_reentry(self):
+        self.execute("claim add", "--text", "result", "--asserted")
+        self.execute("claim set", "--id", "C1", "--status", "supported", "--evidence", "R1")
+        self.execute("advance", "--to", "submit", "--force", "--note", "import")
+        self.execute("review", "--blocking", "0")
+        self.execute("claim set", "--id", "C1", "--status", "contradicted", expect=2)
+        self.execute("claim add", "--text", "new", "--asserted", expect=2)
+        self.execute("back", "--to", "claim", "--reason", "unexpected effect direction")
+        self.execute("claim set", "--id", "C1", "--status", "contradicted", "--evidence", "R2")
+        self.execute("review", "--action", "resolve", "--round", "1", "--blocking", "0", expect=2)
+        self.execute("gate", "--stage", "red_team", expect=1)
+
+    def test_legacy_back_edge_can_be_explicitly_refreshed(self):
+        self.execute("run", "--phase", "full", "--command", "train", "--outcome", "8", "--seed", "1")
+        ledger = self.state()
+        ledger["stage"] = "design"
+        ledger["history"].append({"gate": "back", "at": ledger["updated"], "from": "run",
+                                  "to": "design", "note": "old design"})
+        path = self.p / "research.json"
+        path.write_text(json.dumps(ledger), encoding="utf-8")
+        self.assertIn("legacy", self.execute("check").stdout)
+        self.assertEqual(self.state(), ledger)
+        self.execute("back", "--to", "design", "--reason", "refresh legacy records")
+        self.assertTrue(self.state()["runs"][0]["superseded"])
+        self.assertNotIn("legacy", self.execute("check").stdout)
+        self.execute("back", "--to", "design", "--reason", "already refreshed", expect=2)
+        self.execute("prereg add", "--prediction", "positive", "--decision-rule", "lower > 0")
+
+    def test_reentry_needs_fresh_run_comparison_and_claim_review(self):
+        self.execute("prereg add", "--prediction", "positive", "--decision-rule", "lower > 0")
+        self.execute("run", "--phase", "full", "--command", "train", "--seed", "0", "--outcome", "8")
+        self.execute("prereg compare", "--id", "P1", "--observed", "8 [4,12]", "--matched", "yes")
+        self.execute("claim add", "--text", "positive", "--asserted", "--prereg", "P1")
+        self.execute("claim set", "--id", "C1", "--status", "supported", "--evidence", "R1")
+        self.execute("advance", "--to", "analysis", "--force", "--note", "import")
+        self.execute("back", "--to", "run", "--reason", "sample overlap")
+        self.execute("advance", "--to", "analysis", expect=1)
+        self.execute("run", "--phase", "full", "--command", "train", "--seed", "1", "--outcome", "5")
+        self.execute("advance", "--to", "analysis")
+        self.execute("advance", "--to", "claim", expect=1)
+        self.execute("claim set", "--id", "C1", "--status", "supported", "--evidence", "R2", expect=2)
+        self.execute("prereg compare", "--id", "P1", "--observed", "5 [1,9]", "--matched", "yes")
+        self.execute("claim set", "--id", "C1", "--status", "supported", expect=2)
+        self.execute("claim set", "--id", "C1", "--status", "supported", "--evidence", "R2")
+        self.execute("advance", "--to", "claim")
+        self.assertEqual(self.state()["prereg"][0]["previous_comparisons"][0]["observed"], "8 [4,12]")
+        self.assertTrue(self.state()["runs"][0]["superseded"])
+        claim = self.state()["claims"][0]
+        self.assertEqual(claim["previous_assessments"][0]["evidence"], ["R1"])
+        self.assertEqual(claim["evidence"], ["R2"])
+
+    def test_question_change_preserves_old_design_without_reusing_it(self):
+        self.execute("set-question", "--text", "old", "--scope", "a", "--falsifier", "y stays flat")
+        self.execute("prior", "--work", "A", "--locator", "a", "--relation", "closest")
+        self.execute("gap", "--text", "no test", "--status", "verified", "--basis", "a")
+        self.execute("hyp", "--mechanism", "x", "--prediction", "larger", "--falsifier", "flat")
+        self.execute("protocol", "--data", "a", "--metric", "y", "--split", "test", "--runs", "2")
+        self.execute("prereg add", "--prediction", "larger", "--decision-rule", "lower > 0")
+        self.execute("advance", "--to", "pilot", "--force", "--note", "import")
+        self.execute("back", "--to", "question", "--reason", "scope changed")
+        self.execute("gate", expect=1)
+        for stage in ("gap", "hypothesis", "design"):
+            self.execute("gate", "--stage", stage, expect=1)
+        state = self.state()
+        self.assertEqual(state["history"][-1]["previous_records"]["question"]["scope"], "a")
+        self.assertTrue(state["prereg"][0]["superseded"])
+        self.assertTrue(state["prior_art"][0]["superseded"])
+        self.execute("prior", "--work", "A", "--locator", "a", "--relation", "closest")
+
+    def test_measured_claim_cannot_be_rephrased_or_silently_dropped(self):
+        self.execute("claim add", "--text", "bounded result", "--asserted")
+        self.execute("claim set", "--id", "C1", "--status", "supported", "--evidence", "  ", expect=2)
+        self.execute("claim set", "--id", "C1", "--status", "supported", "--evidence", "t:1")
+        self.execute("claim set", "--id", "C1", "--text", "universal result", expect=2)
+        self.execute("artifact", "--kind", "draft", "--path", "draft/paper.md")
+        self.execute("gate", "--stage", "write")
+        self.execute("claim set", "--id", "C1", "--unassert")
+        self.execute("gate", "--stage", "write", expect=1)
+
+    def test_review_rounds_and_submission_are_scoped(self):
+        self.execute("claim add", "--text", "result", "--asserted")
+        self.execute("claim set", "--id", "C1", "--status", "supported", "--evidence", "t:2")
+        self.execute("review", "--round", "2", "--blocking", "1")
+        self.execute("review", "--blocking", "0")
+        self.assertEqual(self.state()["reviews"][-1]["round"], 3)
+        self.execute("gate", "--stage", "red_team", expect=1)
+        self.execute("review", "--action", "resolve", "--round", "2", "--blocking", "2", expect=2)
+        self.execute("review", "--action", "resolve", "--round", "2", "--blocking", "1")
+        self.execute("venue", "--name", "X", "--year", "2026", "--track", "main", "--source", "call")
+        self.execute("checklist", "--item", "pages", "--status", "pass", expect=2)
+        for item in ("pages", "identity", "policy"):
+            self.execute("checklist", "--item", item, "--status", "pass", "--evidence", "report")
+        self.execute("gate", "--stage", "submit")
+        self.execute("checklist", "--item", "policy", "--status", "unverified")
+        self.execute("gate", "--stage", "submit", expect=1)
+        self.execute("checklist", "--item", "policy", "--status", "pass", "--evidence", "call")
+        self.execute("gate", "--stage", "submit")
+        self.execute("venue", "--name", "Y", "--year", "2026", "--track", "main", "--source", "call")
+        self.execute("gate", "--stage", "submit", expect=1)
+        self.assertTrue(all(i["superseded"] for i in self.state()["checklist"]))
+
+    def test_stale_digest_warning_and_bad_ledger_shape(self):
+        path = self.p / "STATE.md"
+        path.unlink()
+        path.mkdir()
+        proc = self.execute("claim add", "--text", "one")
+        self.assertIn("ledger saved", proc.stderr)
+        self.assertEqual(len(self.state()["claims"]), 1)
+        self.execute("show")
+        broken = self.state()
+        broken["reviews"] = [{"blocking": "oops"}]
+        for content in ([], broken):
+            (self.p / "research.json").write_text(json.dumps(content), encoding="utf-8")
+            proc = self.execute("show", expect=2)
+            self.assertNotIn("Traceback", proc.stderr)
 
 
 if __name__ == "__main__":

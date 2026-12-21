@@ -12,11 +12,16 @@ import json
 import re
 from pathlib import Path
 from typing import Optional, List
-from urllib.parse import quote, unquote
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from _common import citation_key, parse_bibtex, read_text_file, render_entry  # noqa: E402
+from _common import (  # noqa: E402
+    citation_key, normalize_doi, parse_bibtex_document, read_text_file, render_entry,
+)
+
+MONTH_MACROS = frozenset("jan feb mar apr may jun jul aug sep oct nov dec".split())
+
 
 class DOIConverter:
     """Convert DOIs to BibTeX through their registration agency."""
@@ -38,10 +43,7 @@ class DOIConverter:
             BibTeX string or None if conversion fails
         """
         # Clean DOI (remove URL prefix if present)
-        doi = doi.strip()
-        if re.match(r'^https?://(?:dx\.)?doi\.org/', doi, re.IGNORECASE):
-            doi = unquote(re.sub(r'^https?://(?:dx\.)?doi\.org/', '', doi, flags=re.IGNORECASE))
-        doi = re.sub(r'^doi:\s*', '', doi, flags=re.IGNORECASE)
+        doi = normalize_doi(doi)
         
         # Request BibTeX from CrossRef content negotiation
         url = f'https://doi.org/{quote(doi, safe="/")}'
@@ -59,12 +61,31 @@ class DOIConverter:
                     bibtex = response.text.strip()
                 else:
                     bibtex = response.content.decode('utf-8', errors='replace').strip()
-                entries = parse_bibtex(bibtex)
-                if len(entries) != 1:
+                entries, extras, dropped = parse_bibtex_document(bibtex)
+                if len(entries) != 1 or extras or dropped:
                     print(f'Error: DOI service returned no single BibTeX entry for {doi}', file=sys.stderr)
                     return None
                 entry = entries[0]
                 fields = entry['fields']
+                # A standalone record has no @string definitions. Providers
+                # sometimes emit bare words such as June, which plain.bst
+                # discards as undefined macros. Keep standard month macros
+                # and render other tokens literally only on this import path.
+                for field, value in fields.items():
+                    if field != 'month' or value.casefold() not in MONTH_MACROS:
+                        fields[field] = str(value)
+                # Classic styles detect plural page ranges via ASCII hyphens.
+                if 'pages' in fields:
+                    fields['pages'] = re.sub(r'(?<=\d)[–-](?=\d)', '--', fields['pages'])
+                returned = normalize_doi(fields.get('doi', ''))
+                if returned and returned.casefold() != doi.casefold():
+                    print(f'Error: returned DOI differs from requested DOI {doi}', file=sys.stderr)
+                    return None
+                if not returned:
+                    print(f'Warning: verify record for {doi}, returned BibTeX has no DOI', file=sys.stderr)
+                if not fields.get('title'):
+                    print(f'Error: incomplete record for {doi}, no title', file=sys.stderr)
+                    return None
                 key = citation_key(fields.get('author', ''), fields.get('year', ''), fields.get('title', ''))
                 entry_type = 'misc' if entry['type'] in ('data', 'dataset') else entry['type']
                 return render_entry(entry_type, key, fields)

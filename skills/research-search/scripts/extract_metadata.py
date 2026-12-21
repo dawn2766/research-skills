@@ -23,7 +23,8 @@ from _common import (  # noqa: E402
     protect_title,
     render_entry,
 )
-from _io_common import collapse_ws, write_utf8  # noqa: E402
+from _io_common import write_utf8  # noqa: E402
+from arxiv_atom import NS, parse_entry, split_version  # noqa: E402
 
 class MetadataExtractor:
     """Extract metadata from various sources and generate BibTeX."""
@@ -138,6 +139,9 @@ class MetadataExtractor:
             if response.status_code == 200:
                 data = response.json()
                 message = data.get('message', {})
+                if str(message.get('DOI', '')).casefold() != doi.casefold():
+                    print(f'Error: Crossref did not confirm requested DOI {doi}', file=sys.stderr)
+                    return None
 
                 container = message.get('container-title') or ['']
                 isbns = message.get('ISBN') or []
@@ -158,7 +162,7 @@ class MetadataExtractor:
                     'publisher': message.get('publisher', ''),
                     'isbn': isbns[0] if isbns else '',
                     'issn': issns[0] if issns else '',
-                    'url': f'https://doi.org/{doi}'
+                    'url': f'https://doi.org/{quote(doi, safe="/")}'
                 }
 
                 return metadata
@@ -208,12 +212,15 @@ class MetadataExtractor:
                 
                 # Extract metadata from XML
                 medline_citation = article.find('.//MedlineCitation')
+                if medline_citation.findtext('PMID', '').strip() != pmid:
+                    print(f'Error: PubMed did not confirm requested PMID {pmid}', file=sys.stderr)
+                    return None
                 article_elem = medline_citation.find('.//Article')
                 journal = article_elem.find('.//Journal')
                 
                 # Get DOI if available
                 doi = None
-                article_ids = article.findall('.//ArticleId')
+                article_ids = article.findall('./PubmedData/ArticleIdList/ArticleId')
                 for article_id in article_ids:
                     if article_id.get('IdType') == 'doi':
                         doi = article_id.text
@@ -286,57 +293,31 @@ class MetadataExtractor:
                     return None
                 # Parse Atom XML
                 root = ET.fromstring(response.content)
-                ns = {'atom': 'http://www.w3.org/2005/Atom', 'arxiv': 'http://arxiv.org/schemas/atom'}
-                
-                entry = root.find('atom:entry', ns)
+                entry = root.find('atom:entry', NS)
                 if entry is None:
                     print(f'Error: No entry found for arXiv ID: {arxiv_id}', file=sys.stderr)
                     return None
 
-                if '/api/errors' in entry.findtext('atom:id', '', ns):
+                record = parse_entry(entry)
+                if '/api/errors' in entry.findtext('atom:id', '', NS) or record['title'] == 'Error':
                     print(f'Error: arXiv returned an error entry for {arxiv_id}', file=sys.stderr)
                     return None
-                
-                # Extract DOI if published
-                doi_elem = entry.find('arxiv:doi', ns)
-                doi = doi_elem.text if doi_elem is not None else None
-                
-                # Extract journal reference if published
-                journal_ref_elem = entry.find('arxiv:journal_ref', ns)
-                journal_ref = journal_ref_elem.text if journal_ref_elem is not None else None
-                
-                # Get publication date
-                published = entry.findtext('atom:published', '', ns)
-                year = published[:4] if published else ''
-                
-                # Get authors
-                authors = []
-                for author in entry.findall('atom:author', ns):
-                    name = author.findtext('atom:name', '', ns)
-                    if name:
-                        authors.append(name)
-                
-                # Only call it an @article when there is a journal to name.
-                # A DOI alone is not enough -- arXiv mints DataCite DOIs for
-                # unpublished preprints -- and an @article without a `journal`
-                # fails the required-field check in validate_citations.py.
-                journal = self._journal_from_arxiv_ref(journal_ref)
+                base, version = split_version(arxiv_id)
+                if record['arxiv_id'] != base or (version and record['version'] != version):
+                    print(f'Error: arXiv did not confirm requested version {arxiv_id}', file=sys.stderr)
+                    return None
 
-                metadata = {
+                # A journal reference can be free text about another version.
+                # Keep it as a lead, never splice a publication venue or DOI
+                # into a citation bearing the preprint's date and authors.
+                return {
+                    **record,
                     'type': 'arxiv',
-                    'entry_type': 'article' if journal else 'misc',
-                    'arxiv_id': arxiv_id,
-                    'title': collapse_ws(entry.findtext('atom:title', '', ns)),
-                    'authors': ' and '.join(authors),
-                    'year': year,
-                    'doi': doi,
-                    'journal': journal,
-                    'journal_ref': journal_ref,
-                    'abstract': collapse_ws(entry.findtext('atom:summary', '', ns)),
-                    'url': f'https://arxiv.org/abs/{arxiv_id}'
+                    'entry_type': 'misc',
+                    'authors': ' and '.join(record['authors']),
+                    'year': (record['published'] or '')[:4],
+                    'url': f"https://arxiv.org/abs/{record['arxiv_id_versioned']}",
                 }
-
-                return metadata
             else:
                 print(f'Error: arXiv API returned status {response.status_code} for ID: {arxiv_id}', file=sys.stderr)
                 return None
@@ -368,7 +349,7 @@ class MetadataExtractor:
             'year': metadata.get('year', ''),
             'volume': metadata.get('volume', ''),
             'number': metadata.get('issue', ''),
-            'pages': format_pages(metadata.get('pages')),
+            'pages': format_pages(metadata.get('pages')).replace('\u2013', '--'),
             'doi': metadata.get('doi') or '',
             'isbn': metadata.get('isbn', ''),
             'issn': metadata.get('issn', ''),
@@ -387,11 +368,14 @@ class MetadataExtractor:
             fields['institution'] = metadata.get('publisher', '')
 
         if entry_type == 'misc' and metadata.get('type') == 'arxiv':
-            arxiv_id = metadata.get('arxiv_id', '')
+            arxiv_id = metadata.get('arxiv_id_versioned') or metadata.get('arxiv_id', '')
+            fields.pop('doi')
+            fields['eprint'] = arxiv_id
+            fields['archivePrefix'] = 'arXiv'
             fields['howpublished'] = f'arXiv:{arxiv_id}' if arxiv_id else 'arXiv'
 
         # A DOI is the stable locator; only fall back to a URL without one.
-        if not fields['doi'] and metadata.get('url'):
+        if not fields.get('doi') and metadata.get('url'):
             fields['url'] = metadata['url']
 
         # BibTeX takes one `note` per entry, so build it from all the parts
@@ -406,19 +390,6 @@ class MetadataExtractor:
 
         return render_entry(entry_type, citation_key, fields)
 
-    @staticmethod
-    def _journal_from_arxiv_ref(journal_ref: Optional[str]) -> str:
-        """Pull a journal name out of arXiv's free-text `journal_ref`.
-
-        The field has no schema -- `Nature 596, 583-589 (2021)` is typical --
-        so take the leading run of non-numeric text and leave the rest for the
-        enrichment pass rather than guessing at volume and pages.
-        """
-        if not journal_ref:
-            return ''
-        head = re.split(r'[,;]|\s\d', journal_ref.strip(), maxsplit=1)[0]
-        return head.strip(' .')
-    
     def _crossref_type_to_bibtex(self, crossref_type: str) -> str:
         """Map CrossRef type to BibTeX entry type."""
         type_map = {
@@ -446,6 +417,8 @@ class MetadataExtractor:
                     formatted.append(f'{family}, {given}')
                 else:
                     formatted.append(family)
+            elif author.get('name'):
+                formatted.append('{' + author['name'] + '}')
         
         return ' and '.join(formatted)
     
@@ -460,6 +433,8 @@ class MetadataExtractor:
                     formatted.append(f'{last_name}, {fore_name}')
                 else:
                     formatted.append(last_name)
+            elif author.findtext('CollectiveName'):
+                formatted.append('{' + author.findtext('CollectiveName') + '}')
         
         return ' and '.join(formatted)
     
@@ -492,9 +467,7 @@ class MetadataExtractor:
     def _generate_citation_key(self, metadata: Dict) -> str:
         """Generate a citation key from metadata.
 
-        Shared with every other producer in this skill so that entries from
-        different sources collide when -- and only when -- they are the same
-        paper. Values arrive verbatim from a publisher-controlled record, and
+        Distinct papers can share a key. Values arrive from a publisher record, and
         the key reaches both LaTeX and, in some workflows, a file path, so the
         shared helper restricts it to ASCII letters and digits.
         """
@@ -655,7 +628,8 @@ def read_identifiers(filepath: str) -> List[str]:
             identifier = row.strip()
         elif isinstance(row, dict):
             identifier = next((str(row[key]).strip() for key in
-                               ('doi', 'pmid', 'pmcid', 'arxiv_id', 'url') if row.get(key)), '')
+                               ('arxiv_id_versioned', 'arxiv_id', 'doi', 'DOI', 'pmid',
+                                'pmcid', 'url', 'URL') if row.get(key)), '')
         else:
             identifier = ''
         if not identifier:
