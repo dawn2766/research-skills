@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 180" width="920" height="180" role="img" aria-labelledby="title desc">
+  <title id="title">Accuracy changes from 80% to 84%</title>
+  <desc id="desc">A four percentage point gain is a five percent relative increase. The paired 95% confidence interval from one to seven points crosses the five-point target.</desc>
+  <defs>
+    <clipPath id="panel"><rect width="920" height="180" rx="14"/></clipPath>
+  </defs>
+  <g clip-path="url(#panel)" font-family="Arial, Helvetica, sans-serif">
+    <rect width="920" height="180" fill="#f1f5f9"/>
+    <rect width="270" height="180" fill="#122d43"/>
+    <g text-anchor="middle">
+      <g fill="#ffffff" font-size="36" font-weight="bold">
+        <text x="76" y="65">80%</text>
+        <text x="194" y="65">84%</text>
+      </g>
+      <path d="M121 52h28m-9-9 9 9-9 9" fill="none" stroke="#62dfcb" stroke-width="3"/>
+      <path d="M34 89h202" stroke="#496076"/>
+      <text x="135" y="122" font-size="22" fill="#8af0da" font-weight="bold">84 − 80 = +4 pp</text>
+      <text x="135" y="152" font-size="21" fill="#e0ebf4">4 / 80 = +5%</text>
+    </g>
+
+    <!-- Axis in percentage points, x = 310 + 70 × pp. -->
+    <path d="M660 52H870V134H660Z" fill="#d1e5fa"/>
+    <text x="310" y="36" font-size="21" fill="#25435f" font-weight="bold">95% CI  [1, 7]</text>
+    <text x="660" y="36" font-size="21" fill="#215087" font-weight="bold">≥ 5 pp</text>
+    <path d="M310 52V134H870 M450 52V134 M590 52V134 M730 52V134 M870 52V134"
+          fill="none" stroke="#bacadb" stroke-width="1.5"/>
+    <path d="M660 48V134" stroke="#2d5f9d" stroke-width="2.5" stroke-dasharray="6 5"/>
+    <g fill="none" stroke="#00786f" stroke-linecap="round">
+      <path d="M380 92H800" stroke-width="6"/>
+      <path d="M380 79V105 M800 79V105" stroke-width="4"/>
+    </g>
+    <circle cx="590" cy="92" r="11" fill="#00786f" stroke="#f1f5f9" stroke-width="3"/>
+    <g text-anchor="middle" fill="#3c546b" font-size="19">
+      <text x="310" y="161">0</text>
+      <text x="380" y="161">1</text>
+      <text x="450" y="161">2</text>
+      <text x="520" y="161">3</text>
+      <text x="590" y="161" font-weight="bold" fill="#006a62">4</text>
+      <text x="660" y="161" font-weight="bold" fill="#215087">5</text>
+      <text x="730" y="161">6</text>
+      <text x="800" y="161">7</text>
+      <text x="870" y="161">8</text>
+    </g>
+  </g>
+</svg>

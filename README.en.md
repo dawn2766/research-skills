@@ -2,126 +2,175 @@
 
 # Research Skills
 
-**11 standalone skills for research, with an optional ledger that connects questions, experiments and claims.**
+**Trace the main claims in a paper back to sources, data and experiment records.**
 
-[中文](README.md) · **English**
+[简体中文](README.md) · **English**
 
-[Quick start](#quick-start) · [Choose a skill](#choose-a-skill) · [Project ledger](#project-ledger) · [Installation](#installation) · [Testing](#testing)
+[Quick start](#quick-start) · [Try it](#try-it) · [Skill guide](#skill-guide) · [Project ledger](#project-ledger) · [Installation](#installation) · [Validation](#validation)
 
 </div>
 
+Research Skills includes **11 independent skills** for developing ideas, finding literature, running experiments, writing, peer review and submission checks. Each uses the [Agent Skills](https://agentskills.io/specification) `SKILL.md` format without requiring a particular harness or model. An optional local ledger lets another agent pick up where you left off.
+
 ## Quick start
 
-Install globally for Codex and GitHub Copilot using the [skills CLI](https://skills.sh/). Other agents that discover `SKILL.md` can use the same skill directories.
+Install all 11 skills globally with the [Skills CLI](https://skills.sh/). Your CLI settings or selections during installation determine which agents receive them.
 
 ```bash
-npx skills add dawn2766/research-skills -g -a codex github-copilot -y
+npx skills add dawn2766/research-skills --global --skill "*"
 ```
 
-In a fresh session, describe your task or name the skill explicitly.
+If you only need to interpret results, install `research-experiments` on its own.
 
-> **Audit** — Use `$research-core` to trace the three numbers in the abstract to their tables. Check splits, units and discrepancies. Keep the manuscript unchanged.
+```bash
+npx skills add dawn2766/research-skills --global --skill research-experiments
+```
 
-> **Interpret** — Use `$research-experiments` to assess whether 80% to 84% reaches a preregistered target of 5 percentage points. The paired 95% interval is [1, 7] points.
+Reload skills and describe the task, or select a skill using your agent’s controls. [Other installation methods](#installation)
 
-> **Coordinate** — Use `$research-pipeline` to start a project on long-video consistency and take it through experimental design. Plan for two GPU-hours. Do not launch training yet.
+## Try it
 
-In the second example the observed change is **4 percentage points**, a **5% relative increase**. The interval lies above zero and spans the 5-point threshold. A rule requiring a lower bound of at least 5 leaves the target inconclusive. The distinction matters in the analysis, chart, abstract and author response.
+### Accuracy rose from 80% to 84%. Did we meet the target?
 
-## Choose a skill
+Try this synthetic example without files or network access. If your agent has no skill loader, include the [experiment instructions](skills/research-experiments/SKILL.md) with the request.
 
-Choose by the deliverable. A search, translation, plot or review can stand alone. Use the ledger for a persistent project, cross-stage decisions or coordinated execution.
+> On the same test set, accuracy was 80% for the baseline and 84% for the new method. The paired 95% confidence interval for the difference was [1, 7] percentage points. Our preregistration required the lower bound to be at least 5 percentage points. The abstract says, “Accuracy improved by 5%, meeting our target.” Is this defensible? Give me one replacement sentence.
 
-| Need | Skill | Output |
+![The absolute gain is 4 percentage points and the relative gain is 5%. The paired 95% confidence interval of 1 to 7 points crosses the 5-point target.](docs/accuracy.svg)
+
+**The 5% relative gain is correct. The claim that the method met the target is unsupported.** The absolute change is 4 percentage points (pp). Dividing 4 by 80 gives the 5% relative gain. The interval extends below and above 5 points, so the data remain compatible with gains on either side of the target.
+
+> **Revised abstract** — Accuracy on this test set rose from 80% to 84% (paired difference of 4 percentage points, 95% CI 1 to 7), leaving it uncertain whether the gain reached the prespecified 5 percentage points.
+
+### Try your own materials
+
+| What you have | What to ask |
+| --- | --- |
+| Manuscript and cited papers | Audit the causal claim in the second paragraph of the introduction. Give the version, page and relevant passage for each citation. Distinguish evidence of association from inaccessible sources. Leave the files unchanged. |
+| Run logs and a results table | Check Table 2 against the logs. Did we compare a best run with a mean? Identify comparable rows, conflicting values and missing records. |
+| Reviews and two manuscript versions | Answer R2 point by point in 150 words. Cite the new page for each verified change. List proposed experiments separately. |
+| An existing project | Check the project in read-only mode. The last pilot called for a preprocessing change. Can we start the full run? Give the evidence and next step. Do not start training. |
+
+## Skill guide
+
+Choose skills by the result you need. A citation audit can combine three skills to identify the paper version, check the BibTeX entry and key, then compare the cited passage with the sentence in the manuscript.
+
+| Task | Skill | Typical output |
 | --- | --- | --- |
-| Resume a project | [research-pipeline](skills/research-pipeline/SKILL.md) | Stage, missing records, decisions and next step |
-| Check a number or citation's support | [research-core](skills/research-core/SKILL.md) | Claim-level evidence, locators, conflicts and scope |
-| Decide whether to pursue an idea | [research-ideation](skills/research-ideation/SKILL.md) | Testable question, rival explanation and early test |
-| Establish prior art | [research-search](skills/research-search/SKILL.md) | Traceable sources, versions, search limits and gaps |
-| Manage references | [research-literature](skills/research-literature/SKILL.md) | BibTeX, citation inventory, missing and duplicate entries |
-| Design, reproduce or interpret experiments | [research-experiments](skills/research-experiments/SKILL.md) | Controls, protocol, code, measurements and uncertainty |
-| Write from existing material | [research-writing](skills/research-writing/SKILL.md) | Sections, drafts, translations or length-constrained edits |
-| Present data and methods | [paper-figures](skills/paper-figures/SKILL.md) | Plots, tables, diagrams and reproducible source |
-| Critique a manuscript | [research-review](skills/research-review/SKILL.md) | Prioritized findings, locations and practical remedies |
-| Answer reviewers | [research-rebuttal](skills/research-rebuttal/SKILL.md) | Responses, revision status and open concerns |
-| Check a submission package | [venue-compliance](skills/venue-compliance/SKILL.md) | Official rules, file checks, violations and unknowns |
-
-Combine discovery and bibliography management to find papers and produce BibTeX. To judge whether a source supports a particular assertion, inspect the relevant passage. A resolving DOI only identifies a record.
+| Assess an idea | [research-ideation](skills/research-ideation/SKILL.md) | Testable question, rival explanations and a low-cost test |
+| Find prior work | [research-search](skills/research-search/SKILL.md) | Search trail, versions, closest work and coverage limits |
+| Manage references | [research-literature](skills/research-literature/SKILL.md) | BibTeX, missing or duplicate keys and a sentence-to-citation index |
+| Design or analyze experiments | [research-experiments](skills/research-experiments/SKILL.md) | Controls, reproduction code, decision rules and interpretation with uncertainty |
+| Audit evidence | [research-core](skills/research-core/SKILL.md) | Sources, degree of support, conflicts and scope for each claim |
+| Make figures and tables | [paper-figures](skills/paper-figures/SKILL.md) | Plots, diagrams, tables, captions and reproducible source files |
+| Write and revise | [research-writing](skills/research-writing/SKILL.md) | Sections and drafts based on supplied material, translations and edits to a word limit |
+| Review a manuscript | [research-review](skills/research-review/SKILL.md) | Prioritized findings, locations, remedies and checks on revisions |
+| Answer reviewers | [research-rebuttal](skills/research-rebuttal/SKILL.md) | Point-by-point responses, verified changes and open concerns |
+| Check a submission | [venue-compliance](skills/venue-compliance/SKILL.md) | Rules for the target cycle, file checks, violations and unresolved items |
+| Coordinate a project | [research-pipeline](skills/research-pipeline/SKILL.md) | Persistent ledger, decisions, missing evidence and the next step |
 
 ## Project ledger
 
-Run these examples from the repository root. With a global installation, use the absolute path of `~/.agents/skills/research-pipeline/scripts/research_state.py` and keep the project in your workspace.
+A single search, plot or translation needs no ledger. For longer projects, `research-pipeline` records decisions so a new session can recover the original target, the measurements and the version of the draft that was reviewed.
+
+If your agent can run Python and write to your workspace, start a project in plain language.
+
+> Create a project in this workspace to test whether sampling frames more frequently improves subject consistency in long videos. I have 30 videos and two GPU-hours. Define the scope and an observation that would refute the hypothesis. Stop after recording both in the project ledger. Do not run experiments.
+
+### Run a stage check
+
+From a repository checkout, use Python 3.9+ to create a sample project in `research-work/demo/`. With an installed copy, run from your own workspace and substitute the actual path to `research-pipeline/scripts/research_state.py`.
 
 ```bash
-python -X utf8 skills/research-pipeline/scripts/research_state.py init my-paper --question "Does the new encoding improve subject consistency by at least 5 percentage points?" --scope "Videos longer than 10 seconds, fixed generation protocol" --falsifier "The upper bound of the paired 95% interval is below 5 percentage points"
-python -X utf8 skills/research-pipeline/scripts/research_state.py next my-paper
-python -X utf8 skills/research-pipeline/scripts/research_state.py advance my-paper --to question
+python -X utf8 skills/research-pipeline/scripts/research_state.py init research-work/demo --question "Does the new method improve test accuracy by at least 5 percentage points?"
+python -X utf8 skills/research-pipeline/scripts/research_state.py advance research-work/demo --to question
+python -X utf8 skills/research-pipeline/scripts/research_state.py next research-work/demo
 ```
 
-```text
-intake → question → prior_art → gap → hypothesis → design → pilot
-                                                               ↓
-submit ← red_team ← write ← claim ← analysis ← run ─────────────┘
+Expect `stage question | gate fail`. The question is on record, but the scope and an observation that would refute the hypothesis are missing. Supply both and check again.
+
+```bash
+python -X utf8 skills/research-pipeline/scripts/research_state.py set-question research-work/demo --scope "Same held-out test set, paired by sample" --falsifier "The upper bound of the paired 95% confidence interval is below 5 percentage points"
+python -X utf8 skills/research-pipeline/scripts/research_state.py next research-work/demo
 ```
 
-**Advance and re-enter.** `advance` checks the stage being left. A latest pilot verdict of `revise` or `kill` blocks normal advancement. Use `back --to ... --reason ...` to revisit earlier work. Affected records remain inspectable and require reassessment. Use `--force --note "reason"` for a genuinely inapplicable stage. The ledger records skipped stages, and `check` flags an unexplained override.
+Now expect `stage question | gate pass`. The next task is to check prior work (`prior_art`). The `next` command suggests an action. Use `advance` to check the current stage and move forward.
 
-**Link predictions and claims.** Use `prereg add` to register the prediction and decision rule before the full run. Record all full runs, then use `prereg compare`. Use `--prereg P1` on `claim add` or `claim set` for each necessary prediction. A linked claim can reach `supported` only with an evidence locator and a current `matched=yes` for each link. Distinguish contradiction, uncertainty and scope limits. Unlinked claims still need manual comparison.
+### Resume in another session
 
-**Resume and manage scope.** Read the generated `STATE.md`, then run `next`, `check` and `gate`. The source of truth is `research.json`. Use `show --json` when the digest is stale. Keep a single writer. The CLI caps open branches at three. The agent applies budget and stopping rules under the [autonomy contract](skills/research-pipeline/references/autonomy.md).
+Bring the project directory and its evidence files. Read `STATE.md`, then run `next`, `check` and `gate`. The authoritative record is `research.json`. Use `show --json` if the summary is stale. Keep a single writer. **Never resume with `init --force`. It overwrites the ledger.**
 
-**Verification limits.** The CLI checks records and their relationships. The ledger is an editable local file. Independently check sources, scientific inference, actual observation timing and applicable submission rules. A passing gate neither runs experiments nor submits a paper.
+- **Pilot issues.** If the latest pilot verdict is `revise` or `kill`, normal advancement stops.
+- **Claim support.** Register decision rules before the full run and link claims to predictions with `--prereg`. A `supported` claim needs an evidence locator and a match for each linked prediction. Check unlinked predictions manually.
+- **Revisions.** Use `back` to record why you are revisiting a stage. Returning to design requires fresh downstream work. Returning to writing requires a new draft record and review. Prior records remain available.
 
-[Commands and legacy projects](skills/research-pipeline/references/state.md) · [Runnable synthetic walkthrough](docs/WALKTHROUGH.md) · [Design](docs/DESIGN.md)
+The ledger is an editable local file. Stage checks cover the records and their relationships. Verify scientific validity, evidence and registration timing independently. Passing a gate never launches a run or submits a paper.
+
+[All 13 stages](skills/research-pipeline/SKILL.md#decide-what-to-do-next) · [Walkthrough with a failed prediction](docs/WALKTHROUGH.md) · [Commands and older projects](skills/research-pipeline/references/state.md) · [Budgets and stopping rules](skills/research-pipeline/references/autonomy.md)
 
 ## Installation
 
-To install just one skill, select it by name.
+Your agent controls discovery and invocation. Analyzing supplied text requires no Python. Live searches, scripts and file writes each need the relevant tools and permissions.
+
+| Environment | Setup |
+| --- | --- |
+| Skills CLI | Follow the [quick start](#quick-start). Replace `--global` with `--project` for the current project only. |
+| Local skill discovery | Copy the entire subdirectory you need from [skills/](skills/). Keep `<skill-root>/<name>/SKILL.md` alongside any bundled scripts, references and assets. |
+| Text only | Supply the relevant `SKILL.md` instructions and references. You can run scripts separately and provide their output to the model. |
+
+Use the CLI to list available skills or update only global skills installed from this repository.
 
 ```bash
-npx skills add dawn2766/research-skills -g -a codex -s research-search -y
+npx skills add dawn2766/research-skills --list
+npx skills update --global --source dawn2766/research-skills
 ```
 
-From a local clone, the Python installer copies into `~/.agents/skills` by default. Existing installations are skipped. Save local customizations before using `--force` to replace matching installations.
+<details>
+<summary><strong>Install from a local checkout into a custom directory</strong></summary>
+
+Run from the repository root. Replace the example path with a directory your agent scans.
 
 ```bash
 python scripts/install.py --list
 python scripts/install.py --check
-python scripts/install.py
-python scripts/install.py --dest /path/to/skills
-python scripts/install.py --link
-python scripts/install.py --uninstall
+python scripts/install.py --dest "./my-skills"
 ```
 
-| Component | Dependencies |
+An explicit `--dest` takes precedence. Otherwise, the installer checks `AGENTS_HOME` for a `skills/` location, honors legacy settings and defaults to `~/.agents/skills`. Confirm the target with `--list`. Existing installations are skipped by default. Back up local changes before replacing them with `--force`. Use `--link` for development or `--uninstall` to remove this collection from the selected directory.
+
+</details>
+
+<details>
+<summary><strong>Optional dependencies and venue templates</strong></summary>
+
+| Task | Requirements |
 | --- | --- |
-| Ledger, installer, offline citation checks, prose checker and template resolver | Python 3.9+ standard library |
+| Installation and updates with the Skills CLI | Node.js and `npx` |
+| Local installer, ledger, offline citation checks, prose checker and template resolver | Python 3.9+ standard library |
 | `extract_metadata.py`, `doi_to_bibtex.py`, `validate_citations.py --check-dois` | `requests` and network access for external lookups |
-| `plot_figure.py` | `matplotlib` and `pandas`, plus an appropriate local font for Chinese labels |
-| Building and inspecting PDFs | Applicable LaTeX toolchain, `pdfinfo` and `pdftotext` as needed |
+| `plot_figure.py` | `matplotlib` and `pandas`, plus a suitable font for Chinese labels |
+| Building and inspecting PDFs | The applicable LaTeX toolchain, `pdfinfo` and `pdftotext` as needed |
 
-### Venue templates
-
-The [template cache](skills/venue-compliance/assets/templates/README.md) contains 139 venue or publisher directories from official, publisher and community sources. Its 781 pointers reference shared files. Resolve the selected directory into a new or empty location outside the cache, then compare it with the official kit for the target year, track and stage.
+The [template cache](skills/venue-compliance/assets/templates/README.md) includes 139 venue or publisher directories. Some files are pointers. Resolve them into a new or empty directory outside the cache.
 
 ```bash
-python skills/venue-compliance/assets/templates/resolve_pointers.py CVPR work/cvpr-kit
+python skills/venue-compliance/assets/templates/resolve_pointers.py CVPR research-work/cvpr-kit
 ```
 
-The resolver checks mappings and checksums. **The cached ICCV example identifies itself as CVPR 2026.** Verify the contents even when a folder name looks right. Do not copy unresolved pointers into a manuscript.
+The resolver checks mappings and file contents. **The cached ICCV example identifies itself as CVPR 2026.** Verify the official kit and rules for your year, track and submission stage.
 
-## Testing
+</details>
+
+## Validation
+
+Run from the repository root. Tests cover custom install paths, execution from other directories, stage re-entry, citations, plots, templates and the complete walkthrough. Tests requiring missing optional Python packages are skipped.
 
 ```bash
 python scripts/install.py --check
 python scripts/test_all.py
-python scripts/test_all.py -v
-python scripts/test_all.py pipeline
 ```
 
-The installer checks skill names, description length and the manifest. Adjust the default 500-character catalog cap with `--desc-cap`. Tests cover cross-directory use after installation, re-entry, bibliography tools, plots, templates and walkthrough replay in temporary workspaces. Install the optional Python packages above for full coverage. Related tests skip when dependencies are absent.
-
-[Behavioral evaluation](docs/EVALUATION.md) provides tasks and outcome criteria to repeat with new versions or models.
+[Design notes](docs/DESIGN.md) explain how evidence provenance, prediction outcomes and scientific conclusions differ. The [11 behavioral scenarios](docs/EVALUATION.md) include prompts and acceptance criteria in Chinese for evaluating a new model or environment.
 
 ## License
 

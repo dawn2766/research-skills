@@ -9,7 +9,7 @@ venv/
 .mypy_cache/
 .ruff_cache/
 
-# Research project ledgers and derived output (the harness writes these)
+# Local research ledgers and derived output
 research.json
 STATE.md
 !skills/research-pipeline/references/state.md

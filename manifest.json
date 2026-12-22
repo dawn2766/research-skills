@@ -1,22 +1,20 @@
 {
   "name": "research-skills",
   "schemaVersion": 1,
-  "description": "A research loop for AI agents: falsifiable stages, a project ledger, and stage gates that refuse to advance on prose.",
+  "description": "11 portable Agent Skills for literature search, experiments, scientific writing and peer review, with an optional local ledger linking claims to evidence.",
   "license": "MIT",
   "entrySkill": "research-pipeline",
   "requires": {
     "python": "3.9",
-    "note": "Standard library only for the ledger and installers. Optional third-party deps are per-skill; see README."
+    "note": "Python is only needed to run the bundled scripts. The ledger and local installer use the standard library. See the README for optional dependencies."
   },
   "compatibleWith": [
-    "DeepSeek Harness",
-    "Claude Code",
-    "any agent that discovers <root>/<name>/SKILL.md"
+    "Agent Skills directories with <root>/<name>/SKILL.md"
   ],
   "skills": [
     {
       "name": "research-pipeline",
-      "summary": "Project state machine, stage gates, autonomy contract",
+      "summary": "Optional project ledger, stage checks and decisions",
       "stages": ["intake", "question", "prior_art", "gap", "hypothesis", "design",
                  "pilot", "run", "analysis", "claim", "write", "red_team", "submit"],
       "entry": true,

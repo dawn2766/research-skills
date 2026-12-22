@@ -3,6 +3,8 @@
 import importlib.util
 import json
 import re
+import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -10,6 +12,48 @@ import unittest
 from pathlib import Path
 
 import install
+
+
+class TestReadme(unittest.TestCase):
+    readmes = (install.REPO / "README.md", install.REPO / "README.en.md")
+
+    def test_skill_index_and_local_files(self):
+        names = {skill.name for skill in install.discover()}
+        for doc in self.readmes:
+            with self.subTest(doc=doc.name):
+                text = doc.read_text(encoding="utf-8")
+                links = re.findall(r"\[([^\]]*)\]\(([^)#]+)(?:#[^)]*)?\)", text)
+                index = {label for label, path in links if path == f"skills/{label}/SKILL.md"}
+                self.assertEqual(index, names)
+                for _, path in links:
+                    if "://" not in path:
+                        self.assertTrue((doc.parent / path).exists(), path)
+
+    def test_ledger_examples_survive_a_change_of_workspace(self):
+        script = "skills/research-pipeline/scripts/research_state.py"
+        for doc in self.readmes:
+            with self.subTest(doc=doc.name), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                work = root / "first workspace"
+                # Only the pipeline skill is installed. No repository files or sibling skills.
+                shutil.copytree(install.SKILLS_DIR / "research-pipeline",
+                                work / "skills" / "research-pipeline", ignore=install.IGNORE)
+                results = []
+                for line in doc.read_text(encoding="utf-8").splitlines():
+                    if not line.startswith(f"python -X utf8 {script} "):
+                        continue
+                    args = shlex.split(line)[4:]
+                    self.assertIn(args[0], {"init", "advance", "next", "set-question"})
+                    self.assertEqual(args[1], "research-work/demo")
+                    proc = subprocess.run(
+                        [sys.executable, "-S", "-X", "utf8", script, *args],
+                        cwd=work, capture_output=True, encoding="utf-8")
+                    self.assertEqual(proc.returncode, 0, proc.stderr)
+                    if args[0] == "next":
+                        results.append(proc.stdout.splitlines()[0])
+                        if len(results) == 1:
+                            work = work.rename(root / "新的工作区")
+                self.assertEqual(results, ["stage question | gate fail", "stage question | gate pass"])
 
 
 class TestBundle(unittest.TestCase):

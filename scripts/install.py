@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
 """Install the research skills into an agent's skill directory.
 
-The skills are plain directories containing a SKILL.md. Installing means copying
-those directories into a root the agent already scans, so no build step, no
-package manifest, and no runtime dependency are involved.
+Copy each complete <name>/SKILL.md directory, including any scripts, references
+and assets. The destination must be a directory the receiving agent scans.
+Discovery and reloading depend on the agent.
 
-Default target is the shared agent root `~/.agents/skills`, which DeepSeek
-Harness, Claude Code and most compatible runners scan. Pass --dest to install
-elsewhere, or --link to symlink instead of copy during development.
+Use --dest to specify the exact skill root. Without it, check --list for
+the configured destination (normally ~/.agents/skills).
 
-    python scripts/install.py                      # copy into ~/.agents/skills
+    python scripts/install.py                      # copy into the configured root
     python scripts/install.py --link               # symlink (edits are live)
-    python scripts/install.py --dest ./.dsh/skills # project-local install
+    python scripts/install.py --dest ./my-skills   # choose a skill root
     python scripts/install.py --list               # show what would install
     python scripts/install.py --uninstall          # remove installed skills
 
@@ -46,6 +45,8 @@ def load_manifest() -> dict:
 
 
 def default_dest() -> Path:
+    # Keep the old environment alias last so existing installations still
+    # resolve to the same target on upgrade or uninstall.
     env = os.environ.get("AGENTS_HOME") or os.environ.get("DSH_AGENTS_HOME")
     base = Path(env) if env else Path.home() / ".agents"
     return base / "skills"
@@ -70,13 +71,10 @@ def _unquote(val: str) -> str:
 
 
 def check_frontmatter(skill: Path, desc_cap: int = 500) -> str | None:
-    """Return an error string when the skill will not load cleanly.
+    """Check the name, directory and description in this collection's YAML.
 
-    Every mainstream harness requires `name` and `description`, and the
-    directory name must match `name`. Harnesses that render a session catalog
-    also cap each description: past the cap the trigger words at the end are
-    cut off silently, which is how a skill stops being selected. The cap
-    differs per harness, so it is a parameter (default 500, the DSH default).
+    The adjustable 500-character budget keeps descriptions concise for
+    discovery in catalogs with limited space.
     """
     raw = (skill / "SKILL.md").read_bytes()
     if raw.startswith(b"\xef\xbb\xbf"):
@@ -125,9 +123,8 @@ def check_frontmatter(skill: Path, desc_cap: int = 500) -> str | None:
     if not fields.get("description"):
         return "frontmatter has no description"
     if desc_cap > 0 and len(fields["description"]) > desc_cap:
-        return (f'description is {len(fields["description"])} chars; a catalog '
-                f'capped at {desc_cap} truncates it and loses trigger words '
-                f'(raise --desc-cap if your harness allows more)')
+        return (f'description is {len(fields["description"])} chars '
+                f'(limit {desc_cap}, adjustable with --desc-cap)')
     return None
 
 
@@ -233,8 +230,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="install.py",
         description="Install the research skills into an agent skill root.")
-    parser.add_argument("--dest", help="skill root to install into "
-                                       "(default: ~/.agents/skills)")
+    parser.add_argument("--dest", help="directory for the skill folders "
+                                       "(see --list for the default)")
     parser.add_argument("--link", action="store_true",
                         help="symlink instead of copy (development)")
     parser.add_argument("--force", action="store_true",
@@ -244,10 +241,10 @@ def main(argv=None) -> int:
     parser.add_argument("--uninstall", action="store_true",
                         help="remove the manifest's skills from the destination")
     parser.add_argument("--check", action="store_true",
-                        help="validate frontmatter only; write nothing")
+                        help="check the manifest and skill metadata without installing")
     parser.add_argument("--desc-cap", type=int, default=500, dest="desc_cap",
-                        help="max description length your harness shows before "
-                             "truncating (default 500); 0 disables the check")
+                        help="description length budget in characters "
+                             "(default 500, use 0 to disable)")
     args = parser.parse_args(argv)
 
     manifest = load_manifest()
@@ -274,13 +271,13 @@ def main(argv=None) -> int:
             for p in problems:
                 print(f"FAIL {p}")
             return 1
-        print(f"ok: {len(skills)} skills loadable, descriptions within the catalog cap")
+        print(f"ok: manifest and metadata checks passed for {len(skills)} skills")
         return 0
 
     if problems:
         for p in problems:
             sys.stderr.write(f"error: {p}\n")
-        sys.stderr.write("refusing to install skills that will not load\n")
+        sys.stderr.write("installation stopped because metadata checks failed\n")
         return 1
 
     try:
@@ -312,10 +309,7 @@ def main(argv=None) -> int:
     print(f"\n{ok_count}/{len(skills)} skills at {dest}")
     if failed:
         return 1
-    if dest == default_dest().resolve():
-        print("restart the agent session (or wait for the skill watcher) to load them")
-    else:
-        print(f"make sure the agent scans this root: {dest}")
+    print("Confirm your agent scans this directory and reload its skills if needed.")
     return 0
 
 
