@@ -48,8 +48,25 @@ class TestPlots(unittest.TestCase):
     def test_group_order_preserves_alignment(self):
         ax = self.axes("bar", "x,y,s\nZ,3,m\nA,5,m\nA,9,n\nZ,8,n\n", "--series", "s")
         self.assertEqual([p.get_height() for p in ax.patches], [3, 5, 8, 9])
+        self.assertNotEqual(ax.patches[0].get_hatch(), ax.patches[2].get_hatch())
         self.assertEqual(ax.get_ylim()[0], 0)
+        ax.figure.tight_layout()
+        ax.figure.canvas.draw()
+        bounds = ax.get_legend().get_window_extent()
+        self.assertGreaterEqual(bounds.x0, ax.bbox.x1)
+        self.assertLessEqual(bounds.x1, ax.figure.bbox.x1)
         self.reject("bar", "x,y,s\nZ,3,m\nA,5,m\nA,9,n\n", "--series", "s")
+
+    def test_legend_preserves_literal_series_ids(self):
+        csv = "x,y,s,e\n1,2,_base,0.1\n1,3,main,0.2\n"
+        for mode, options in [("bar", ["--series", "s", "--yerr", "e"]),
+                              ("line", ["--series", "s"]), ("scatter", ["--label", "s"])]:
+            with self.subTest(mode=mode):
+                ax = self.axes(mode, csv, *options)
+                self.assertEqual([t.get_text() for t in ax.get_legend().get_texts()], ["_base", "main"])
+
+    def test_clipped_legend_is_not_exported(self):
+        self.reject("bar", "x,y,s\n1,2," + "W" * 60 + "\n1,3,main\n", "--series", "s")
 
     def test_replicates_are_never_silently_pooled(self):
         csv = "x,y,e\nA,1,0.1\nA,5,0.9\n"
@@ -81,6 +98,7 @@ class TestPlots(unittest.TestCase):
         csv = "x,y\n1,1\n1,2\n2,2\n3,3\n3,3\n"
         ax = self.axes("scatter", csv, "--frontier")
         self.assertEqual(ax.collections[-1].get_offsets().tolist(), [[1, 2], [3, 3]])
+        self.assertEqual([t.get_text() for t in ax.get_legend().get_texts()], ["Pareto (min x, max y)"])
         ax = self.axes("scatter", csv, "--frontier", "--x-goal", "max", "--y-goal", "min")
         self.assertEqual(ax.collections[-1].get_offsets().tolist(), [[3, 3], [2, 2], [1, 1]])
 

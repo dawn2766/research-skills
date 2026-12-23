@@ -55,6 +55,7 @@ PALETTE = [
     "#0072B2", "#E69F00", "#009E73", "#CC79A7",
     "#56B4E9", "#D55E00", "#F0E442", "#000000",
 ]
+HATCHES = ["", "//", "\\\\", "xx", "..", "++", "oo", "--", "||"]
 MARKERS = ["o", "s", "^", "D", "v", "P", "X", "*"]
 LINESTYLES = ["-", "--", "-.", ":", (0, (5, 1)), (0, (3, 1, 1, 1))]
 
@@ -144,6 +145,16 @@ def save(fig, out: str, extra: list[str]) -> list[str]:
     return written
 
 
+def add_legend(ax, handles, group, args):
+    outside = args.cmd == "bar" and args.tight
+    # Matplotlib can hide names starting with "_", even on explicit handles in older releases.
+    legend = ax.legend(handles, [""] * len(handles), title=args.legend_title or group,
+                       ncol=args.legend_cols, loc="upper left" if outside else "best",
+                       bbox_to_anchor=(1, 1) if outside else None)
+    for text, handle in zip(legend.get_texts(), handles):
+        text.set_text(handle.get_label())
+
+
 def cmd_bar(args: argparse.Namespace) -> None:
     series = args.series if args.series != args.x else None
     keys = [args.x] + ([series] if series else [])
@@ -163,21 +174,23 @@ def cmd_bar(args: argparse.Namespace) -> None:
     if len(df) != n * len(categories):
         fail("missing category/series pairs could resemble zero bars; mark missing cells in a table or custom plot")
     fig, ax = plt.subplots(figsize=(args.width, args.height))
+    bars = []
     w = 0.8 / n
     for i, (name, group) in enumerate(groups):
         rows = group.set_index(args.x).loc[categories]
         offsets = [x + (i - (n - 1) / 2) * w for x in range(len(categories))]
-        ax.bar(offsets, rows[args.y], width=w * 0.9 if series else 0.6,
-               yerr=rows[args.yerr] if args.yerr else None, capsize=2,
-               label=name, color=PALETTE[i % len(PALETTE)],
-               edgecolor="black", linewidth=0.5,
-               error_kw={"elinewidth": 0.6, "capthick": 0.6})
+        bar = ax.bar(offsets, rows[args.y], width=w * 0.9 if series else 0.6,
+                     yerr=rows[args.yerr] if args.yerr else None, capsize=2,
+                     label=name, color=PALETTE[i % len(PALETTE)],
+                     hatch=HATCHES[i % len(HATCHES)], edgecolor="black", linewidth=0.5,
+                     error_kw={"elinewidth": 0.6, "capthick": 0.6})
+        bars.append(bar)
     # Matplotlib anchors bars at zero and includes the full uncertainty range.
     # Clamping limits to the sign of the means would cut intervals crossing zero.
     ax.set_xticks(range(len(categories)))
     ax.set_xticklabels(categories, rotation=args.rotate)
     if series:
-        ax.legend(title=args.legend_title or series, ncol=args.legend_cols)
+        add_legend(ax, bars, series, args)
     ax.set_xlabel(args.xlabel or "")
     ax.set_ylabel(args.ylabel or args.y)
     if args.title:
@@ -210,7 +223,7 @@ def cmd_line(args: argparse.Namespace) -> None:
     ax.set_xlabel(args.xlabel or args.x)
     ax.set_ylabel(args.ylabel or args.y)
     if args.series:
-        ax.legend(title=args.legend_title or args.series, ncol=args.legend_cols)
+        add_legend(ax, ax.lines, args.series, args)
     if args.title:
         ax.set_title(args.title)
     finish(args, fig)
@@ -244,8 +257,8 @@ def cmd_scatter(args: argparse.Namespace) -> None:
         ax.scatter(fx, fy, facecolors="none", edgecolors="black", linewidths=0.7,
                    s=60, label=f"Pareto ({args.x_goal} x, {args.y_goal} y)", zorder=4)
     if args.label or args.frontier:
-        legend_title = (args.legend_title or args.label) if args.label else args.legend_title
-        ax.legend(title=legend_title, ncol=args.legend_cols)
+        handles = ax.collections if args.label else ax.collections[-1:]
+        add_legend(ax, handles, args.label, args)
     ax.set_xlabel(args.xlabel or args.x)
     ax.set_ylabel(args.ylabel or args.y)
     if args.title:
@@ -279,6 +292,11 @@ def cmd_box(args: argparse.Namespace) -> None:
 def finish(args: argparse.Namespace, fig) -> None:
     if args.tight:
         fig.tight_layout()
+    legend = fig.axes[0].get_legend()
+    if legend is not None:
+        bounds = legend.get_window_extent()
+        if not all(fig.bbox.contains(x, y) for x, y in bounds.get_points()):
+            fail("legend exceeds figure bounds. Increase --width or --height, adjust --legend-cols or shorten labels")
     extra = args.also or []
     if Path(args.out).suffix.lower() != ".pdf":
         extra = sorted(set(extra + ["pdf"]))
