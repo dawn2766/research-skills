@@ -1,6 +1,6 @@
 ---
 name: research-review
-description: "Review a research manuscript, excerpt or revision for scientific soundness and submission readiness (论文审稿、预审、退稿风险、版本对比). Give prioritized findings. Use research-rebuttal for author responses and research-writing for prose edits."
+description: "Peer-review a manuscript or excerpt for scientific validity. Rank substantive problems and check whether revisions resolve them. Use venue-compliance for formal submission rules."
 metadata:
   family: research
   pipeline_stages: red_team
@@ -8,7 +8,7 @@ metadata:
 
 # Manuscript Review
 
-Review the supplied version against its actual contribution and the requested scope. Leave the manuscript unchanged unless editing is also requested. For an excerpt, identify what the excerpt establishes and which questions require the rest of the paper. Do not infer omissions in unseen sections.
+Assess whether the science holds up in the supplied version. For a revision, check whether the evidence resolves each concern. Leave the manuscript unchanged unless editing is also requested. For an excerpt, identify what the excerpt establishes and which questions require the rest of the paper. Do not infer omissions in unseen sections.
 
 ## Test the argument
 

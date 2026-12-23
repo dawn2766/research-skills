@@ -22,7 +22,7 @@
     },
     {
       "name": "research-core",
-      "summary": "Claim and citation support audit, evidence standards and routing",
+      "summary": "Audit claims, citations and conflicting numbers or verify CCF tiers",
       "stages": ["claim"],
       "requires": []
     },
@@ -34,25 +34,25 @@
     },
     {
       "name": "research-search",
-      "summary": "Find, verify and track literature (OpenAlex, arXiv, Crossref, S2)",
+      "summary": "Find papers, check versions, compare prior art and track new work",
       "stages": ["prior_art", "gap"],
       "requires": []
     },
     {
       "name": "research-experiments",
-      "summary": "Design, run and interpret experiments under a fixed protocol",
+      "summary": "Design ablations, reproduce experiments, debug training and interpret results",
       "stages": ["design", "pilot", "run", "analysis"],
       "requires": []
     },
     {
       "name": "research-literature",
-      "summary": "Bibliography management, key checks and citation inventories",
+      "summary": "Manage BibTeX, check keys and DOIs, map sentences to entries",
       "stages": ["write"],
       "requires": []
     },
     {
       "name": "research-writing",
-      "summary": "Draft and revise manuscript prose from supplied material",
+      "summary": "Draft, edit or translate research text, including drafts awaiting results",
       "stages": ["write"],
       "requires": []
     },
@@ -64,19 +64,19 @@
     },
     {
       "name": "research-rebuttal",
-      "summary": "Reviewer ledger, responses, revision plans",
+      "summary": "Draft author responses, revision letters and resubmission plans",
       "stages": ["red_team", "write"],
       "requires": []
     },
     {
       "name": "venue-compliance",
-      "summary": "Submission package against one venue's current official rules",
+      "summary": "Verify official rules and check submission files for a specific cycle and stage",
       "stages": ["submit"],
       "requires": []
     },
     {
       "name": "paper-figures",
-      "summary": "Publication figures, tables and method diagrams",
+      "summary": "Create or audit research plots, tables, method diagrams and captions",
       "stages": ["write"],
       "requires": []
     }

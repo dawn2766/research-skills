@@ -53,19 +53,23 @@ npx skills add dawn2766/research-skills --global --skill research-experiments
 
 ## 技能索引
 
-按交付物选技能，也可以组合使用。比如核对引文时，先检索论文版本，再检查 BibTeX 和引用键，最后对照原文判断它是否支持稿件中的那句话。
+按想拿到的结果选技能，中文和英文都可以。若工具只列出技能名，可以在请求中直接点名。
+
+- **核对引文**　查论文版本用 `research-search`，查引用键和 DOI 用 `research-literature`，判断原文能否支持某句话用 `research-core`。
+- **处理消融结果**　判断对照是否公平用 `research-experiments`，排三线表或改图注用 `paper-figures`，写结果段用 `research-writing`。
+- **处理审稿意见**　复查问题是否解决用 `research-review`，写回信用 `research-rebuttal`，查本届回复规则用 `venue-compliance`。
 
 | 任务 | 技能 | 典型交付 |
 | --- | --- | --- |
 | 判断选题 | [research-ideation](skills/research-ideation/SKILL.md) | 可检验的问题、竞争解释和低成本验证方案 |
-| 查找相关工作 | [research-search](skills/research-search/SKILL.md) | 检索路径、论文版本、最接近的工作和覆盖范围 |
-| 整理参考文献 | [research-literature](skills/research-literature/SKILL.md) | BibTeX、缺失或重复的引用键、引文与句子的对应表 |
-| 设计与分析实验 | [research-experiments](skills/research-experiments/SKILL.md) | 对照方案、复现代码、判定规则和带不确定性的结果解读 |
-| 核对证据 | [research-core](skills/research-core/SKILL.md) | 逐条主张的出处、支持程度、冲突和适用范围 |
+| 检索文献与查新 | [research-search](skills/research-search/SKILL.md) | 检索路径、论文版本、最接近的工作和覆盖范围 |
+| 整理参考文献 | [research-literature](skills/research-literature/SKILL.md) | BibTeX 去重、引用键与 DOI 校验、引文与句子的对应表 |
+| 设计与分析实验 | [research-experiments](skills/research-experiments/SKILL.md) | 消融对照、复现代码、训练排错、预注册判据和带不确定性的结果解读 |
+| 核对证据 | [research-core](skills/research-core/SKILL.md) | 逐条主张的出处、支持程度和数字冲突，也可核实 CCF 分级 |
 | 制作图表 | [paper-figures](skills/paper-figures/SKILL.md) | 统计图、方法图、表格、图注和可复现的源文件 |
-| 撰写与修改 | [research-writing](skills/research-writing/SKILL.md) | 从材料起草的章节或整稿、翻译、润色和限长改写 |
+| 撰写与修改 | [research-writing](skills/research-writing/SKILL.md) | 根据材料撰写章节、整稿或结果待填初稿，翻译、润色和限长改写 |
 | 评审论文 | [research-review](skills/research-review/SKILL.md) | 按影响排序的问题、原文位置、修改建议和复审结果 |
-| 回复审稿人 | [research-rebuttal](skills/research-rebuttal/SKILL.md) | 逐点回复、已核实的修改和仍未解决的问题 |
+| 回复审稿人 | [research-rebuttal](skills/research-rebuttal/SKILL.md) | 逐点回复、返修说明、转投计划，区分已完成与待做的修改 |
 | 检查投稿包 | [venue-compliance](skills/venue-compliance/SKILL.md) | 本届规则出处、文件检查结果、违规与待核实项 |
 | 跨阶段推进 | [research-pipeline](skills/research-pipeline/SKILL.md) | 可续接的项目账本、决策依据、当前缺口和下一步 |
 
@@ -98,7 +102,9 @@ python -X utf8 skills/research-pipeline/scripts/research_state.py next research-
 
 ### 换个会话继续
 
-保留项目目录和原始证据。先读 `STATE.md`，再用 `next`、`check` 和 `gate` 核对。以 `research.json` 为准，摘要过期时用 `show --json` 查看完整记录。每次只用一个进程写入。**恢复项目时切勿使用 `init --force`，它会覆盖已有账本。**
+保留项目目录和原始证据。**恢复项目需要 `research.json`。** `STATE.md` 仅供快速了解进度。如果只剩摘要，先找回原账本或备份。切勿用 `init --force` 恢复，它会覆盖现有记录。
+
+用 `next`、`check` 和 `gate` 核对当前阶段。摘要缺失或过期时，用 `show` 查看最新摘要，或用 `show --json` 查看完整记录。每次只用一个进程写入。
 
 - **试跑遇到问题**　最新试跑标为 `revise` 或 `kill` 时，常规推进会停在试跑阶段。
 - **判断结论是否成立**　正式运行前登记判据。用 `--prereg` 关联预测后，只有每项关联预测都与观测相符且结论有证据定位，才能标为 `supported`。未关联的预测需手动核对。
@@ -170,7 +176,7 @@ python scripts/install.py --check
 python scripts/test_all.py
 ```
 
-[设计依据](docs/DESIGN.md)说明了如何从证据推导结论。[11 个场景评估](docs/EVALUATION.md)提供了可在不同模型和环境中复测的输入及验收标准。
+[设计依据](docs/DESIGN.md)说明如何从证据推导结论。用 [28 组中英文对照题](docs/ROUTING.md)检查技能选择，用 [11 个科研场景](docs/EVALUATION.md)核对判断、证据和执行范围。
 
 ## 许可
 

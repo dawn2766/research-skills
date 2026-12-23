@@ -53,19 +53,23 @@ Try this synthetic example without files or network access. If your agent has no
 
 ## Skill guide
 
-Choose skills by the result you need. A citation audit can combine three skills to identify the paper version, check the BibTeX entry and key, then compare the cited passage with the sentence in the manuscript.
+Choose by the result you need. Ask in English or Chinese. If your agent lists only names, you can name the skill in the request.
+
+- **Citations** — Identify a paper version with `research-search`, check keys and DOIs in a bibliography with `research-literature`, or evaluate support for a sentence with `research-core`.
+- **Ablations** — Check the controls with `research-experiments`, make a table or fix a caption with `paper-figures`, or draft the results paragraph with `research-writing`.
+- **Reviewer comments** — Check whether a revision resolves an issue with `research-review`, draft the author response with `research-rebuttal`, or verify the response rules with `venue-compliance`.
 
 | Task | Skill | Typical output |
 | --- | --- | --- |
 | Assess an idea | [research-ideation](skills/research-ideation/SKILL.md) | Testable question, rival explanations and a low-cost test |
 | Find prior work | [research-search](skills/research-search/SKILL.md) | Search trail, versions, closest work and coverage limits |
-| Manage references | [research-literature](skills/research-literature/SKILL.md) | BibTeX, missing or duplicate keys and a sentence-to-citation index |
-| Design or analyze experiments | [research-experiments](skills/research-experiments/SKILL.md) | Controls, reproduction code, decision rules and interpretation with uncertainty |
-| Audit evidence | [research-core](skills/research-core/SKILL.md) | Sources, degree of support, conflicts and scope for each claim |
+| Manage references | [research-literature](skills/research-literature/SKILL.md) | BibTeX deduplication, key and DOI checks, and a sentence-to-entry index |
+| Design or analyze experiments | [research-experiments](skills/research-experiments/SKILL.md) | Ablations, reproduction code, training diagnostics, decision rules and interpretation with uncertainty |
+| Audit evidence | [research-core](skills/research-core/SKILL.md) | Claim support, conflicting measurements and source locations, plus CCF tier verification |
 | Make figures and tables | [paper-figures](skills/paper-figures/SKILL.md) | Plots, diagrams, tables, captions and reproducible source files |
-| Write and revise | [research-writing](skills/research-writing/SKILL.md) | Sections and drafts based on supplied material, translations and edits to a word limit |
+| Write and revise | [research-writing](skills/research-writing/SKILL.md) | Manuscripts including drafts with results pending, translations and edits to a word limit |
 | Review a manuscript | [research-review](skills/research-review/SKILL.md) | Prioritized findings, locations, remedies and checks on revisions |
-| Answer reviewers | [research-rebuttal](skills/research-rebuttal/SKILL.md) | Point-by-point responses, verified changes and open concerns |
+| Answer reviewers | [research-rebuttal](skills/research-rebuttal/SKILL.md) | Point-by-point replies, revision letters and resubmission plans with verified changes and open issues |
 | Check a submission | [venue-compliance](skills/venue-compliance/SKILL.md) | Rules for the target cycle, file checks, violations and unresolved items |
 | Coordinate a project | [research-pipeline](skills/research-pipeline/SKILL.md) | Persistent ledger, decisions, missing evidence and the next step |
 
@@ -98,7 +102,9 @@ Now expect `stage question | gate pass`. The next task is to check prior work (`
 
 ### Resume in another session
 
-Bring the project directory and its evidence files. Read `STATE.md`, then run `next`, `check` and `gate`. The authoritative record is `research.json`. Use `show --json` if the summary is stale. Keep a single writer. **Never resume with `init --force`. It overwrites the ledger.**
+Bring the project directory and its evidence files. **Resuming requires `research.json`.** If only the `STATE.md` summary remains, locate the original ledger or a backup first. Never resume with `init --force`. It overwrites the records.
+
+Run `next`, `check` and `gate` to verify the current stage. If the summary is missing or stale, use `show` for a fresh view or `show --json` for all records. Keep a single writer.
 
 - **Pilot issues.** If the latest pilot verdict is `revise` or `kill`, normal advancement stops.
 - **Claim support.** Register decision rules before the full run and link claims to predictions with `--prereg`. A `supported` claim needs an evidence locator and a match for each linked prediction. Check unlinked predictions manually.
@@ -170,7 +176,7 @@ python scripts/install.py --check
 python scripts/test_all.py
 ```
 
-[Design notes](docs/DESIGN.md) explain how evidence provenance, prediction outcomes and scientific conclusions differ. The [11 behavioral scenarios](docs/EVALUATION.md) include prompts and acceptance criteria in Chinese for evaluating a new model or environment.
+[Design notes](docs/DESIGN.md) explain how evidence provenance, prediction outcomes and scientific conclusions differ. Use [28 pairs of Chinese and English requests](docs/ROUTING.md) to test skill selection and [11 research scenarios](docs/EVALUATION.md) to evaluate judgment, evidence and scope.
 
 ## License
 

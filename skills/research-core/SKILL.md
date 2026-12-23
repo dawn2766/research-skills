@@ -1,6 +1,6 @@
 ---
 name: research-core
-description: "Audit scientific claims, reconcile numbers or check whether citations support a sentence (证据审计、核对数字、引文是否支持原文). Also covers venue families and CCF lookups. For BibTeX and key checks use research-literature."
+description: "Audit specific scientific claims against cited passages, tables or run logs. Locate unsupported wording and reconcile conflicting numbers. Also verify CCF tiers and compare venue audiences."
 metadata:
   family: research
   shared_contract: "true"
@@ -9,7 +9,7 @@ metadata:
 
 # Research Core
 
-Use this skill directly for an evidence audit. Other research skills can use its rules when a claim is disputed or evidence crosses between tasks. Keep a short edit or a single lookup local.
+Start an audit with the exact claim and the sources that could settle it. For a CCF tier or venue audience question, go directly to the [venue map](references/venue-map.md).
 
 ## Decide what the evidence licenses
 
@@ -32,19 +32,19 @@ For an audit, use [evidence standards](references/evidence-standards.md). Trace 
 | --- | --- |
 | Project status, next stage, durable records or an end-to-end research loop | `research-pipeline` |
 | Idea assessment, hypothesis, alternative explanation or early test | `research-ideation` |
-| Discover or compare prior work, verify paper identity, monitor a field | `research-search` |
-| Bibliography, key validation, citation-to-sentence inventory | `research-literature` |
-| Experiment design, implementation, reproduction or interpretation of measurements | `research-experiments` |
-| Claim support, consistency across sources or citation entailment | `research-core` |
+| Find prior art, identify a paper or version, compare methods or track new work | `research-search` |
+| BibTeX, citation keys, DOI checks in a bibliography or a sentence-to-entry index | `research-literature` |
+| Design or implement an experiment, debug training, reproduce or interpret results | `research-experiments` |
+| Check a claim against a passage or reconcile reported numbers across sources | `research-core` |
 | Draft, revision, translation or compression | `research-writing` |
-| Figures, tables or method diagrams | `paper-figures` |
+| Plots, tables, diagrams or their captions | `paper-figures` |
 | Manuscript critique or comparison of revisions | `research-review` |
 | Author response, change log or resubmission plan | `research-rebuttal` |
 | Official venue rules, template or submission package | `venue-compliance` |
 
 Combine only what the task needs. For example, “find papers and add BibTeX” combines discovery and bibliography work. “Do these papers actually support this sentence?” needs the passages and this audit. A single deliverable can require several operations without creating a project.
 
-For sentence-level editing consult [prose rules](references/prose-rules.md). For venue families and how to check a CCF tier use [the venue map](references/venue-map.md).
+For sentence-level editing consult [prose rules](references/prose-rules.md).
 
 ## Hand off without losing context
 

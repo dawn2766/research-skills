@@ -22,7 +22,7 @@ python -X utf8 "<skill>/scripts/research_state.py" gate P
 python -X utf8 "<skill>/scripts/research_state.py" log P --event "Recorded split audit in design/split.md"
 ```
 
-`init` creates `research.json`, `STATE.md`, and the directories `q/`, `prior-art/`, `design/`, `runs/`, `analysis/`, `draft/`, `review/`, `submit/`. Never run `init --force` to resume. It overwrites project state.
+`init` creates `research.json`, `STATE.md`, and the directories `q/`, `prior-art/`, `design/`, `runs/`, `analysis/`, `draft/`, `review/`, `submit/`. To resume, locate `research.json`. The optional `STATE.md` summary can orient a reader. Commands that inspect or update an existing project require the JSON record. Never run `init --force` to resume. It overwrites project state.
 
 Use one writer at a time. The script replaces the ledger and then the generated digest, each atomically. A warning about a stale digest means the ledger write already succeeded. Read `show` to regenerate the view in memory. The next successful write refreshes the digest. Do not repeat a committed mutation. If the ledger is missing or corrupt, inspect backups before initializing anything.
 

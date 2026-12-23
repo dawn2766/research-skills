@@ -75,7 +75,8 @@ def die(msg: str, code: int = 2):
 def load(project: Path) -> dict:
     path = project / STATE_FILE
     if not path.exists():
-        die(f"{path} not found; run `init {project}` first")
+        die(f"{path} not found. Check the project directory or restore {STATE_FILE} from backup. "
+            f"{DIGEST_FILE} is only a summary. Use `init` only for a new project.")
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
@@ -521,9 +522,11 @@ def consistency(state: dict) -> list[dict]:
 
 def cmd_init(args):
     project = Path(args.dir).resolve()
-    for name in (STATE_FILE, DIGEST_FILE):
-        if (project / name).exists() and not args.force:
-            die(f"{project / name} already exists; use --force to overwrite")
+    if not args.force:
+        if (project / STATE_FILE).exists():
+            die(f"{project / STATE_FILE} already exists. Use `next` to resume the project.")
+        if (project / DIGEST_FILE).exists():
+            die(f"{project / DIGEST_FILE} already exists. Locate or restore {STATE_FILE} before resuming.")
     project.mkdir(parents=True, exist_ok=True)
     for sub in ("q", "prior-art", "design", "runs", "analysis", "draft", "review", "submit"):
         (project / sub).mkdir(exist_ok=True)
@@ -1205,7 +1208,7 @@ def build_parser():
     p.add_argument("--falsifier")
     p.add_argument("--scope")
     p.add_argument("--id")
-    p.add_argument("--force", action="store_true")
+    p.add_argument("--force", action="store_true", help="overwrite the existing ledger and summary with a new project")
 
     p = add("set-question", cmd_set_question, "record or replace the research question")
     p.add_argument("--text")

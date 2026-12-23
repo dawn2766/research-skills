@@ -1,6 +1,6 @@
 ---
 name: research-ideation
-description: "Assess a research idea, generate feasible directions or turn an intuition into a testable hypothesis (科研选题、创新性判断、构思、假设与证伪). Use before a full experimental protocol or manuscript review."
+description: "Assess whether an idea is worth pursuing or propose feasible research directions. Turn an intuition into a testable hypothesis and a low-cost way to distinguish rival explanations."
 metadata:
   family: research
   pipeline_stages: question, hypothesis
@@ -21,7 +21,7 @@ Recover the setting, observed limitation, proposed explanation and the consequen
 
 ## Challenge novelty and feasibility
 
-Compare the closest work by mechanism, assumptions and evaluation, including work under different terminology. Use `research-search` when available for requested discovery. Record a source locator for any specific priority claim. If offline or evidence is incomplete, say which difference remains unverified and what comparison could settle it. Few search hits cannot establish novelty.
+Compare the closest work by mechanism, assumptions and evaluation, including work under different terminology. If the deliverable is a list of prior work or a novelty search, use `research-search` when available. For a feasibility decision, explain whether finding a close predecessor would change the recommendation. Record a source locator for any specific priority claim. If offline or evidence is incomplete, say which difference remains unverified and what comparison could settle it. Few search hits cannot establish novelty.
 
 Check whether the proposed evidence is obtainable within the available budget, access and ethics constraints. Prefer a measurement or negative result with a clear implication over adding an unrelated module. A replication can be worthwhile even when the mechanism is known.
 

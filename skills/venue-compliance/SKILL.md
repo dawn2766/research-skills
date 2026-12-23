@@ -1,6 +1,6 @@
 ---
 name: venue-compliance
-description: "Check submission rules or prepare a manuscript package for a specific venue, year, track and stage (投稿合规、会议模板、页数限制、匿名审查、终稿). Covers author kits, PDF checks, disclosures and supplementary files. Scientific review belongs to research-review."
+description: "Check official submission rules for a venue, cycle, track and stage. Verify templates, page limits, anonymity and disclosures, or prepare the review or camera-ready package."
 metadata:
   family: research
   pipeline_stages: submit
@@ -12,7 +12,7 @@ Match the requested scope. A rules question needs a sourced answer. A package au
 
 ## 1. Identify the target
 
-Establish venue, year or cycle, track, paper type and stage (abstract, review, revision, camera-ready). Use project context first. If multiple targets remain plausible and their rules differ, ask only for the missing distinction. Continue independent file checks and label target-specific conclusions provisional.
+Establish venue, year or cycle, track, paper type and stage (abstract, review, author response, revision, camera-ready). Use project context first. If multiple targets remain plausible and their rules differ, ask only for the missing distinction. Continue independent file checks and label target-specific conclusions provisional.
 
 ## 2. Verify applicable rules
 
@@ -20,6 +20,7 @@ Use the exact cycle's official call, author instructions, updates and kit. For e
 
 - Capture the page or line budget, included sections, required placement, class options, bibliography style, fonts, dimensions, file limits and supplementary policy.
 - Check anonymity, self-citation, ethics, AI disclosure, limitations, data availability, reproducibility, conflicts and portal fields where applicable. Keep unknown author attestations open.
+- For author responses check length units, per-reviewer limits, anonymity, external links and whether new results or files are allowed. Use `research-rebuttal` for drafting when available.
 - For deadlines identify the event, time zone and original timestamp before converting.
 - When browsing is unavailable or excluded, use the supplied documents and state their provenance and limits. Do not infer a rule from another cycle, a remembered policy or an example manuscript.
 

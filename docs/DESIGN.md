@@ -2,9 +2,11 @@
 
 ## Select a deliverable before selecting a process
 
-The 11 skill directories are independent installation units. Their descriptions identify the work they own in English and Chinese. The main prompt contains the decisions needed for ordinary tasks. Specialized procedures, command details and writing exemplars load only when relevant.
+Each of the 11 skills can be installed independently. Its English description identifies the requested outcome. The [Chinese](../README.md) and [English](../README.en.md) indexes show how to ask for it. The entry point covers ordinary decisions and links to specialized procedures, commands or exemplars as needed.
 
-The distinction matters for a request such as “verify these citations.” Resolving a DOI tests identity. Checking keys tests whether the manuscript and bibliography agree. Checking a claim requires inspecting the passage. A user may want all three in one answer, with no file changes.
+For “verify these citations,” first identify what needs verification. `research-search` checks which work and version an identifier refers to. `research-literature` checks keys and DOI resolution in a bibliography. A resolving DOI can still identify the wrong paper. `research-core` compares the exact claim with the cited passage. A user may want all three checks in a single read-only answer.
+
+The same distinction applies to an ablation. `research-experiments` designs controls or interprets measurements. `paper-figures` turns the measurements into a table, plot or caption. `research-writing` integrates the findings into the manuscript. A combined request needs a ledger only if the user wants to maintain project state.
 
 ## Separate provenance from verdicts
 
@@ -41,4 +43,4 @@ The ledger checks recorded relationships. It cannot verify that a file supports 
 
 ## Test each layer
 
-The [walkthrough](WALKTHROUGH.md) exercises a failed prediction, a refused verdict, a flawed causal inference, revision and re-review. Its commands are replayed against the CLI, with expected return codes and final ledger assertions. [Behavioral cases](EVALUATION.md) test the decisions that require reading, scientific judgment and respect for the user's scope.
+The [walkthrough](WALKTHROUGH.md) exercises a failed prediction, a refused verdict, a flawed causal inference, revision and re-review. Its commands are replayed against the CLI, with expected return codes and final ledger assertions. [Paired Chinese and English requests](ROUTING.md) test skill selection separately from [behavioral cases](EVALUATION.md), which require reading, scientific judgment and respect for the user's scope.

@@ -1,6 +1,6 @@
 ---
 name: research-literature
-description: "Generate or clean BibTeX, check citation keys and DOI resolution, or build a sentence-to-source ledger (参考文献整理、去重、引用校验、引文台账). Use research-search to discover papers and research-core to judge claim support."
+description: "Build, clean or deduplicate BibTeX bibliographies. Check citation keys and DOIs in reference lists or map citing sentences to entries. Use research-core to judge evidential support."
 metadata:
   family: research
   standalone: "true"
@@ -9,7 +9,7 @@ metadata:
 
 # Research Literature
 
-Use `research-core` for the shared evidence rules when available. Choose the operation the user requested. A validation or audit request leaves the bibliography and manuscript untouched. A generated record is a candidate until its identity and fields have been checked.
+For a bibliography check, verify the entries and their links to the manuscript. For a verdict on what a cited passage supports, go directly to the passage and use `research-core` if available. A validation or audit request leaves the bibliography and manuscript untouched.
 
 Run examples with `scripts/` resolved from this skill directory and absolute workspace paths for inputs and outputs. Python 3.9+ suffices for offline work. Only `doi_to_bibtex.py` and `validate_citations.py --check-dois` need `requests`.
 
@@ -25,7 +25,7 @@ Run examples with `scripts/` resolved from this skill directory and absolute wor
 python scripts/doi_to_bibtex.py 10.1109/CVPR.2016.90
 ```
 
-DOI content negotiation can return incomplete metadata. Check the resulting entry and list unresolved identifiers. For PMID, PMCID, arXiv ID or publisher URLs, use `scripts/extract_metadata.py --arxiv 1706.03762 --format bibtex` from `research-search` with the appropriate flag, or use the official record directly. Both converters can return usable partial results with exit 2.
+Treat generated records as candidates until their identity and fields are checked. List unresolved identifiers. For PMID, PMCID, arXiv ID or publisher URLs, use `scripts/extract_metadata.py --arxiv 1706.03762 --format bibtex` from `research-search` with the appropriate flag, or use the official record directly. Both converters can return usable partial results with exit 2.
 
 ## 3. Format or merge
 
@@ -47,13 +47,18 @@ python scripts/validate_citations.py refs.bib --check-dois
 
 Omit `--manuscript` for a bibliography-only check. `--check-dois` contacts external registries. Separate malformed entries, missing keys, duplicate candidates, confirmed resolution failures and inconclusive lookups. A resolving DOI can still identify the wrong work. Check title mismatch warnings against the original, including translated titles and TeX markup. Verify identity even when no warning is emitted. A venue count heuristic is never a submission rule.
 
-## 5. Build a citation support ledger
+## 5. Map citing sentences to entries
 
 ```bash
 python scripts/audit_citation_support.py paper.tex refs.bib -o ledger.md
 python scripts/audit_citation_support.py paper.md refs.bib --format tsv
 ```
 
-The scanner pairs citation keys with nearby text and leaves `claim_supported` blank. Treat it as an index to inspect. Both manuscript tools scan a single file. Resolve ambiguous duplicate keys before generating a ledger. The key checker includes explicit `\nocite{key}` selections while the ledger needs a citing sentence. Check included files, custom macros, sentence boundaries and code examples before reporting unused entries. For numeric references use `--style numeric` and map numbers via the rendered bibliography or `.bbl`. Never infer the numbering from `.bib` order. Exit 2 on a normal keyed ledger flags missing entries. Continue with resolvable rows.
+The ledger pairs keys with nearby text and leaves `claim_supported` blank for human or agent review. Resolve duplicate keys first. Exit 2 on a keyed ledger flags missing entries. Continue with resolvable rows.
 
-For a support audit, use `research-core` when available. Compare the original sentence and cited passage directly. Record the version, section or page, and which part of the claim each citation supports. Mark `supported`, `partly`, `unsupported` or `unread` and explain any gap. A correlation supports the association alone. Mark a purely causal assertion unsupported. An inaccessible paper remains unread. Return the requested report or edited file, including unresolved cases and any key changes.
+- Both tools scan one source file and recognize grouped keys such as `\cite{a,b}` and biblatex multicites such as `\parencites[35]{a}[23]{b}`.
+- `\nocite{key}` selects a bibliography entry and `\nocite{*}` selects all entries. The key checker validates explicit selections and excludes selected entries from unused warnings. Only in-text citations enter the sentence ledger. With `--manuscript`, `--min-count` requires that many distinct, resolved in-text keys.
+- For numbered citations, use `--style numeric` with the ledger and map numbers via the rendered bibliography or `.bbl`. Never infer numbering from `.bib` order.
+- Before reporting unused entries, check included files, custom macros, sentence boundaries and code examples. Confirm any proposed deletion against the whole project.
+
+When a support verdict is requested, compare the original sentence and cited passage directly. Record the version, section or page, and which part of the claim each citation supports. Mark `supported`, `partly`, `unsupported` or `unread` and explain any gap. If the only evidence is an association, mark a causal assertion `unsupported`. If the relevant passage is inaccessible, mark it `unread`. Return the requested report or edited file, including unresolved cases and any key changes.

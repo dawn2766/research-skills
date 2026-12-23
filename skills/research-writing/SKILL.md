@@ -1,6 +1,6 @@
 ---
 name: research-writing
-description: "Draft, revise, polish, translate or shorten research manuscripts and paper-based slide text (论文写作、摘要、润色、翻译、压缩、结果待填初稿). Use for prose grounded in supplied materials. Reviewer responses belong to research-rebuttal."
+description: "Draft, revise, polish, translate or shorten research manuscripts and slide text from supplied materials, including drafts with results pending. Use research-rebuttal for author responses."
 metadata:
   family: research
   pipeline_stages: write
@@ -19,7 +19,7 @@ Deliver the requested text or file in the requested language and format. Preserv
 | Full manuscript or conflicting materials | Use [materials to draft](references/materials-to-draft.md) to reconcile the sources, write substantive sections and align claims from abstract through appendix. |
 | Compression or page fit | Use the stated limit and counting rules. Shorten repetition before cutting substance. Verify the actual count or build when feasible. |
 
-A venue name informs audience. Apply length requirements when requested or needed for submission. Respect explicit word limits in the delivered draft.
+For a caption or table that must match specific visual encodings or values, use `paper-figures` when available. Use a venue name to identify the audience. Meet explicit length limits and check applicable rules for submission-ready text.
 
 ## Keep the evidence intact
 
@@ -38,7 +38,7 @@ For sentence-level repairs, consult `research-core/references/prose-rules.md` wh
 
 Cut repeated motivation, generic background, duplicate definitions and long transitions first. Move secondary details only when the bibliography, appendix and submission rules permit. Protect the mechanism, decisive comparisons, limitations, reproducibility details and required statements. If the limit conflicts with essential content, identify the tradeoff.
 
-Read for logic before mechanics. Check each relevant number and citation against its source. For a larger draft, reconcile the abstract, contributions, tables, captions and conclusion. When results arrive, update every dependent claim within scope.
+For a local edit, compare the revision with the supplied text. For a substantive draft, check numbers and citations against available sources and reconcile the abstract, contributions, tables, captions and conclusion. When results arrive, update every dependent claim within scope.
 
 For longer edits or a requested style check, use the optional read-only checker. Resolve the script from this skill's directory and pass an absolute input path or `-` for stdin.
 

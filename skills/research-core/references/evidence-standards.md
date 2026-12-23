@@ -30,7 +30,7 @@ For a large manuscript, use a citation inventory from `research-literature` if a
 | `unsupported` | The inspected material fails to substantiate the assertion or conflicts with it. Distinguish absence from direct contradiction. |
 | `unread` | The relevant source or passage could not be checked. State what remains to inspect. |
 
-An observational study reporting an association may support the association clause in a mixed sentence. A claim of causation alone is unsupported by that association. A DOI that resolves to a paywalled article can establish identity while the claimed mechanism remains unread.
+Use `partly` only when you can identify a supported clause or specify the supported scope. Association alone leaves a purely causal assertion `unsupported`. If the sentence separately reports an association and proposes a cause, assess each clause independently. A DOI that resolves to a paywalled article can establish identity while the claimed mechanism remains unread.
 
 ## Report
 

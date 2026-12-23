@@ -371,6 +371,32 @@ class TestRobustness(Base):
             proc = run(empty, "show", str(empty), expect=2)
             self.assertIn("not found", proc.stderr)
 
+    def test_ledger_alone_supports_read_only_resume(self):
+        self.q()
+        digest = self.p / "STATE.md"
+        digest.rename(self.p / "STATE.md.bak")
+        ledger = self.p / "research.json"
+        original = ledger.read_bytes()
+        for action in ("next", "check", "gate", "show"):
+            with self.subTest(action=action):
+                run(self.p, action, str(self.p))
+                self.assertEqual(ledger.read_bytes(), original)
+                self.assertFalse(digest.exists())
+
+    def test_digest_alone_keeps_recovery_read_only(self):
+        digest = self.p / "STATE.md"
+        original = digest.read_bytes()
+        ledger = self.p / "research.json"
+        ledger.rename(self.p / "research.json.bak")
+        for action in ("next", "check", "init"):
+            with self.subTest(action=action):
+                proc = run(self.p, action, str(self.p), expect=2)
+                self.assertIn("research.json", proc.stderr)
+                self.assertIn("restore", proc.stderr.lower())
+                self.assertNotIn("--force", proc.stderr)
+                self.assertFalse(ledger.exists())
+                self.assertEqual(digest.read_bytes(), original)
+
     def test_corrupt_ledger_reports_clearly(self):
         (self.p / "research.json").write_text("{not json", encoding="utf-8")
         proc = run(self.p, "show", str(self.p), expect=2)

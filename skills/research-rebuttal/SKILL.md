@@ -1,6 +1,6 @@
 ---
 name: research-rebuttal
-description: "Draft author responses, rebuttals, revision letters or resubmission plans from reviewer comments (回复审稿人、逐条答复、返修说明、转投计划). Track evidence, completed changes and open concerns."
+description: "Turn reviewer comments into author responses, rebuttals, revision letters or resubmission plans. Distinguish verified changes from proposed work and unresolved concerns."
 metadata:
   family: research
   pipeline_stages: red_team, write
@@ -12,7 +12,7 @@ Identify the requested artifact. A conference rebuttal may allow only clarificat
 
 ## Establish the constraints
 
-Use supplied instructions or the applicable official rules when verification is in scope. Check audience, anonymity, length unit, each reviewer's separate limit, permitted links, new results and manuscript changes. If rules are unavailable, draft within known constraints and state which limits remain unchecked outside the response when the requested format permits.
+For a rules-only question, use `venue-compliance` when available. For a response, use supplied instructions or the applicable official rules when verification is in scope. Check audience, anonymity, length unit, each reviewer's separate limit, permitted links, new results and manuscript changes. If rules are unavailable, draft within known constraints and state which limits remain unchecked outside the response when the requested format permits.
 
 ## Account for every concern
 

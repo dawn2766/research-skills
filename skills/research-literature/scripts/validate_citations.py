@@ -326,20 +326,22 @@ class CitationValidator:
         
         return duplicates
     
-    def parse_manuscript_citations(self, filepath: str) -> Optional[List[str]]:
+    def parse_manuscript_citations(self, filepath: str, *,
+                                   nocite_keys: Optional[set[str]] = None) -> Optional[List[str]]:
         """
         Parse a manuscript file (Markdown or LaTeX) and extract all cited keys.
         
         Args:
             filepath: Path to manuscript file
-            
+            nocite_keys: Optional set to receive bibliography selections, including '*'.
+
         Returns:
-            List of cited citation keys, or None when the file could not be read.
+            In-text citation keys, or None when the file could not be read.
         """
         path = Path(filepath)
         try:
             rows = collect_citations(iter_blocks(path), "auto", is_tex=path.suffix.lower() == ".tex",
-                                     include_nocite=True)
+                                     nocite_keys=nocite_keys)
         except (OSError, UnicodeDecodeError) as error:
             print(f'Error reading manuscript file {filepath}: {error}', file=sys.stderr)
             return None
@@ -492,6 +494,7 @@ class CitationValidator:
             'checked': False,
             'manuscript_filepath': None,
             'cited_keys': [],
+            'nocite_keys': [],
             'missing_keys': [],
             'unused_keys': []
         }
@@ -503,7 +506,8 @@ class CitationValidator:
             # Parse cited keys. A read failure is reported as such: continuing
             # with an empty list would certify 0 citations in a manuscript that
             # was never read, and flag the whole bibliography as unused.
-            cited_keys = self.parse_manuscript_citations(manuscript_filepath)
+            nocite_keys: set[str] = set()
+            cited_keys = self.parse_manuscript_citations(manuscript_filepath, nocite_keys=nocite_keys)
             if cited_keys is None:
                 manuscript_results['checked'] = False
                 manuscript_results['read_error'] = True
@@ -514,21 +518,22 @@ class CitationValidator:
                 })
             else:
                 manuscript_results['cited_keys'] = cited_keys
+                manuscript_results['nocite_keys'] = sorted(nocite_keys)
                 bib_keys = {entry['key'] for entry in entries}
                 
-                # Missing references: cited in manuscript but not defined in BibTeX
-                missing_keys = [key for key in cited_keys if key not in bib_keys]
+                # Check explicit \nocite keys even alongside \nocite{*}.
+                requested = set(cited_keys) | (nocite_keys - {'*'})
+                missing_keys = sorted(requested - bib_keys)
                 manuscript_results['missing_keys'] = missing_keys
                 for key in missing_keys:
                     all_errors.append({
                         'type': 'unresolved_citation',
                         'entry': key,
                         'severity': 'high',
-                        'message': f'Unresolved citation: Key "@{key}" is cited in manuscript "{manuscript_filepath}" but not defined in the BibTeX file.'
+                        'message': f'Unresolved citation: Key "@{key}" is requested in "{manuscript_filepath}" but missing from the BibTeX file.'
                     })
                     
-                # Unused references: defined in BibTeX but not cited in manuscript
-                unused_keys = sorted(bib_keys.difference(cited_keys))
+                unused_keys = [] if '*' in nocite_keys else sorted(bib_keys - requested)
                 manuscript_results['unused_keys'] = unused_keys
                 for key in unused_keys:
                     all_warnings.append({
@@ -538,8 +543,8 @@ class CitationValidator:
                         'message': f'Unused citation: Reference "{key}" is defined in the BibTeX file but not cited in the manuscript.'
                     })
                     
-                # Check the count of ACTUALLY used citations
-                actual_count = len(cited_keys) - len(missing_keys)
+                # Only resolved in-text citations count toward a manuscript minimum.
+                actual_count = len(bib_keys.intersection(cited_keys))
                 if target_min is not None:
                     if min_count is not None and actual_count < min_count:
                         count_errors.append({
@@ -638,7 +643,7 @@ def main():
     parser.add_argument(
         '--min-count',
         type=int,
-        help='Enforce a minimum number of citation entries'
+        help='Require this many bibliography entries and, with --manuscript, distinct resolved in-text citations'
     )
     
     parser.add_argument(
@@ -688,6 +693,9 @@ def main():
     if m_res.get('checked'):
         print(f'Manuscript checked: {m_res["manuscript_filepath"]}')
         print(f'  Actual unique citations in manuscript: {len(m_res["cited_keys"])}')
+        if m_res['nocite_keys']:
+            selected = 'all entries' if '*' in m_res['nocite_keys'] else len(m_res['nocite_keys'])
+            print(f'  Bibliography selections via \\nocite: {selected}')
         print(f'  Missing/unresolved: {len(m_res["missing_keys"])}')
         print(f'  Unused in bib file: {len(m_res["unused_keys"])}')
     print(f'Valid entries: {report["valid_entries"]}')

@@ -242,8 +242,8 @@ class TestResearchArc(unittest.TestCase):
         self.assertEqual(warn[0]["severity"], "advisory")
         self.assertFalse(warn[0]["ok"])
 
-    def test_digest_is_resumable(self):
-        """STATE.md alone must be enough to resume after a context loss."""
+    def test_digest_orients_the_next_session(self):
+        """The summary identifies the question and stage. The ledger supplies the next step."""
         self.to_design()
         digest = (self.p / "STATE.md").read_text(encoding="utf-8")
         self.assertIn("长视频生成在 >10s 段落上时序一致性崩塌", digest)

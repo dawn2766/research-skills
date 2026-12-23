@@ -1,6 +1,6 @@
 ---
 name: research-search
-description: "Find and verify research papers, survey prior art, compare competing work or track new publications (文献检索、相关工作调研、查新、竞品跟踪). Use for source discovery and research gaps. Bibliography editing belongs to research-literature."
+description: "Find papers, verify their identity and versions, or track new publications. Compare the closest prior work to assess novelty, gaps or competing results."
 metadata:
   family: research
   pipeline_stages: prior_art, gap
@@ -13,7 +13,7 @@ Report a source as found only if you retrieved its record or inspected supplied 
 
 ## Choose the search
 
-- **Known paper or identifier.** Resolve it directly. Match the title, authors, version, year and venue to a publisher, official proceedings or repository record. A metadata-only request can end here.
+- **Known paper or identifier.** Resolve it directly. Match the title, authors, version, year and venue to a publisher, official proceedings or repository record. A request to identify a work or distinguish versions can end here. For DOI checks within a bibliography, use `research-literature` if available.
 - **Survey or comparison.** Define the question, inclusion test, time window and relevant venues. Search the mechanism or task under current and older names. Follow references and citing papers from the closest matches where an index misses older vocabulary. Look for contrary results and alternative explanations.
 - **Novelty check.** State the proposed difference in testable terms. Search for work that would invalidate it, including near equivalents under a different name. Compare the nearest methods on assumptions, data, evaluation and actual contribution. Distinguish an untested comparison from a demonstrated advantage.
 - **Monitoring.** Compare against a dated baseline by stable ID and version. Separate new papers, revisions and newly indexed older work. With no previous scan, state the interval covered and establish a baseline. A one-time scan does not schedule future checks.

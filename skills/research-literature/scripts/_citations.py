@@ -8,12 +8,11 @@ from pathlib import Path
 from _common import read_text_file
 
 
-# LaTeX: \cite{a,b}, \citep, \citet, \citeauthor, \parencite, \textcite, starred
-LATEX_CITE = re.compile(
-    r"\\(?:no|paren|text|auto|super|foot|title|author|smart|full)?cite[a-zA-Z]*\*?"
-    r"\s*(?:\[[^\]]*\]\s*){0,2}\{([^}]*)\}",
-    re.IGNORECASE,
-)
+LATEX_CITE = r"\\(?P<command>(?i:(?:no|paren|text|auto|super|foot|title|author|smart|full)?cite[a-z]*))\*?"
+MULTICITES = {"cites", "parencites", "textcites", "autocites", "smartcites",
+              "supercites", "footcites", "footcitetexts"}
+MULTICITE_NOTES = re.compile(r"(?:\s*\([^)]*\)){0,2}")
+CITE_GROUP = re.compile(r"(?:\s*\[[^\]]*\]){0,2}\s*\{([^{}]*)\}")
 # Pandoc / Markdown: [@key], [@key, p. 3], [see @a; @b]
 # The left-context guard rejects an e-mail address (`foo@bar.com`) and escaped `\@`.
 PANDOC_CITE = re.compile(r"(?<![A-Za-z0-9_.\-\\])-?@([A-Za-z0-9_](?:[A-Za-z0-9_:.\-+/]*[A-Za-z0-9_])?)")
@@ -21,13 +20,42 @@ PANDOC_CITE = re.compile(r"(?<![A-Za-z0-9_.\-\\])-?@([A-Za-z0-9_](?:[A-Za-z0-9_:
 NUMERIC_CITE = re.compile(r"(?<!\\)\[(\d+(?:\s*[,\u2013\-]\s*\d+)*)\]")
 
 SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z\u4e00-\u9fff(\\])|(?<=[。！？])\s*")
+CITE_OR_SPLIT = re.compile(SENTENCE_SPLIT.pattern + "|" + LATEX_CITE)
 WHITESPACE = re.compile(r"\s+")
 
 
-def split_sentences(text: str) -> list[str]:
-    """Sentence-ish units. Good enough to attribute a citation to its context."""
-    flat = WHITESPACE.sub(" ", text).strip()
-    return [s.strip() for s in SENTENCE_SPLIT.split(flat) if s.strip()]
+def _sentences(block: str, style: str, nocite_keys: set[str] | None):
+    """Yield each sentence and its in-text keys, tracking bibliography selections separately."""
+    text = WHITESPACE.sub(" ", block).strip()
+    tokens = CITE_OR_SPLIT if style in {"auto", "latex"} else SENTENCE_SPLIT
+    start = citation_end = 0
+    keys = []
+    for token in tokens.finditer(text):
+        # A period in a citation note such as [see Fig. A] must not split the sentence.
+        if token.start() < citation_end:
+            continue
+        if not token.lastgroup:
+            yield text[start:token.start()], keys
+            start = token.end()
+            keys = []
+            continue
+        name = token["command"].lower()
+        multi = name in MULTICITES
+        pos = token.end()
+        if multi:
+            pos = MULTICITE_NOTES.match(text, pos).end()
+        while group := CITE_GROUP.match(text, pos):
+            citation_end = group.end()
+            group_keys = [k.strip() for k in group[1].split(",") if k.strip()]
+            if name != "nocite":
+                keys.extend(group_keys)
+            elif nocite_keys is not None:
+                nocite_keys.update(group_keys)
+            if not multi:
+                break
+            pos = citation_end
+    if start < len(text):
+        yield text[start:], keys
 
 
 def iter_blocks(path: Path) -> list[str]:
@@ -48,19 +76,12 @@ def iter_blocks(path: Path) -> list[str]:
 
 
 def collect_citations(blocks: list[str], style: str, *, is_tex: bool = False,
-                      include_nocite: bool = False) -> list[dict]:
-    """One row per (citation key, citing sentence)."""
+                      nocite_keys: set[str] | None = None) -> list[dict]:
+    r"""One row per (key, citing sentence). Collect \nocite selections separately if requested."""
     rows: list[dict] = []
 
     for block in blocks:
-        for sentence in split_sentences(block):
-            keys: list[str] = []
-            if style in {"auto", "latex"}:
-                for match in LATEX_CITE.finditer(sentence):
-                    if match.group(0).lower().startswith(r"\nocite"):
-                        if not include_nocite or match.group(1).strip() == "*":
-                            continue
-                    keys.extend(k.strip() for k in match.group(1).split(",") if k.strip())
+        for sentence, keys in _sentences(block, style, nocite_keys):
             if style == "pandoc" or (style == "auto" and not is_tex):
                 keys.extend(PANDOC_CITE.findall(sentence))
             if style == "numeric":

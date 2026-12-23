@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import subprocess
 import importlib.util
+import json
 import sys
 import tempfile
 import unittest
@@ -421,6 +422,72 @@ class TestResearchIntegrity(unittest.TestCase):
             self.assertEqual(ledger.returncode, 0, ledger.stderr)
             self.assertEqual(ledger.stdout.count("\t第一项 [@A]。\t"), 2)
             self.assertIn("\t另一项 [-@B.21]。\t", ledger.stdout)
+
+    def test_biblatex_multicites_keep_every_group_and_its_sentence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bib, tex = Path(tmp) / "refs.bib", Path(tmp) / "paper.tex"
+            bib.write_text(REFS_BIB, encoding="utf-8")
+            first = r"第一项 \parencites{A2020}{B2021}。"
+            second = r"\parencites[35]{A2020}[23]{C2022} 给出了第二项结果。"
+            third = r"Compare \Textcites(see)(below)[ch. 2]{B2021} [also][p. 7]{A2020,C2022}."
+            fourth = r"See \autocites[see Fig. A]{C2022}[见图。另见附录]{B2021}."
+            tex.write_text(first + second + third + " " + fourth, encoding="utf-8")
+            result = run("validate_citations.py", str(bib), "--manuscript", str(tex))
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+            self.assertIn("Unused in bib file: 0", result.stdout)
+            ledger = run("audit_citation_support.py", str(tex), str(bib), "--format", "tsv")
+            self.assertEqual(ledger.returncode, 0, ledger.stderr)
+            rows = [row.split("\t") for row in ledger.stdout.splitlines()[1:]]
+            self.assertEqual([(r[1], r[4]) for r in rows], [
+                ("A2020", first), ("B2021", first), ("A2020", second), ("C2022", second),
+                ("B2021", third), ("A2020", third), ("C2022", third),
+                ("C2022", fourth), ("B2021", fourth)])
+
+    def test_missing_later_key_and_single_cite_boundaries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bib, tex = Path(tmp) / "refs.bib", Path(tmp) / "paper.tex"
+            bib.write_text(REFS_BIB, encoding="utf-8")
+            tex.write_text(r"\cite{A2020}{unrelated} \nocite{C2022} \cites{B2021}{missing}.",
+                           encoding="utf-8")
+            result = run("validate_citations.py", str(bib), "--manuscript", str(tex))
+            self.assertEqual(result.returncode, 1, result.stderr + result.stdout)
+            self.assertIn("Missing/unresolved: 1", result.stdout)
+            self.assertIn("@missing", result.stdout)
+            self.assertIn("Unused in bib file: 0", result.stdout)
+            ledger = run("audit_citation_support.py", str(tex), str(bib), "--style", "latex")
+            self.assertEqual(ledger.returncode, 2, ledger.stderr)
+            self.assertIn("`missing`", ledger.stdout)
+            self.assertNotIn("`unrelated`", ledger.stdout)
+            self.assertIn("Citation instances: 3", ledger.stdout)
+
+    def test_nocite_selects_entries_but_cannot_satisfy_a_citation_minimum(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bib, tex, report = (Path(tmp) / name for name in ('refs.bib', 'paper.tex', 'report.json'))
+            bib.write_text(REFS_BIB, encoding="utf-8")
+            tex.write_text(r"\nocite{A2020,B2021,missing} See \cite{A2020}.", encoding="utf-8")
+            result = run("validate_citations.py", str(bib), "--manuscript", str(tex),
+                         "--min-count", "2", "--report", str(report))
+            self.assertEqual(result.returncode, 1, result.stderr + result.stdout)
+            data = json.loads(report.read_text(encoding="utf-8"))
+            manuscript = data["manuscript_results"]
+            self.assertEqual(manuscript["cited_keys"], ["A2020"])
+            self.assertEqual(manuscript["missing_keys"], ["missing"])
+            self.assertEqual(manuscript["unused_keys"], ["C2022"])
+            self.assertIn("manuscript_below_requested_minimum", {e["type"] for e in data["errors"]})
+
+    def test_wildcard_nocite_is_a_selection_not_a_claim(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bib, tex = Path(tmp) / "refs.bib", Path(tmp) / "paper.tex"
+            bib.write_text(REFS_BIB, encoding="utf-8")
+            tex.write_text(r"\nocite{*} See \cite{A2020}.", encoding="utf-8")
+            result = run("validate_citations.py", str(bib), "--manuscript", str(tex))
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+            self.assertIn("Actual unique citations in manuscript: 1", result.stdout)
+            self.assertIn("Unused in bib file: 0", result.stdout)
+            ledger = run("audit_citation_support.py", str(tex), str(bib))
+            self.assertEqual(ledger.returncode, 0, ledger.stderr)
+            self.assertIn("Citation instances: 1", ledger.stdout)
+            self.assertIn("2 entries with no citation detected", ledger.stdout)
 
     def test_no_false_numeric_or_ambiguous_resolution(self):
         with tempfile.TemporaryDirectory() as tmp:

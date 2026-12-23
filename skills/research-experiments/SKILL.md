@@ -1,6 +1,6 @@
 ---
 name: research-experiments
-description: "Design, implement or interpret research experiments (实验设计、消融、复现、训练排错、结果解读). Use for baselines, preregistration, benchmarks, measurement uncertainty and research code under a defined protocol."
+description: "Design experiments, baselines and ablations. Implement or reproduce runs, debug training and interpret results against a protocol, including uncertainty and preregistered thresholds."
 metadata:
   family: research
   pipeline_stages: design, pilot, run, analysis
@@ -8,7 +8,11 @@ metadata:
 
 # Research Experiments
 
-Choose the user's task. For a **design**, give a feasible protocol and decision rule. For **implementation or reproduction**, use [the implementation guide](references/implementation.md) and deliver code or a diagnosis with the checks actually run. For **interpretation**, start from the supplied measurements. A design or analysis request alone does not authorize launching runs.
+- For **design**, give a feasible protocol and decision rule.
+- For **implementation, reproduction or training failures**, use [the implementation guide](references/implementation.md) and deliver code or a diagnosis with the checks actually run.
+- For **interpretation**, start with the measurements. If the question is whether a manuscript accurately reports the runs, use `research-core` when available.
+
+A design or analysis request alone does not authorize launching runs.
 
 ## Define the comparison
 
@@ -40,7 +44,7 @@ In an authorized `research-pipeline` project, use its `scripts/research_state.py
 
 1. Establish comparability. Separate published numbers, measured runs, failed runs and missing values. Never compare a selected best run with a baseline mean as if selection were matched.
 2. Give the baseline and comparison values, signed change with units, sample size, run count, aggregation and uncertainty when available. State what varies across replicates. Keep absolute percentage points distinct from relative percent change.
-3. Apply the original decision rule. A single run can document an observation while leaving variability unknown. A non-significant result alone cannot establish equivalence. For equivalence, use a justified margin and an appropriate test or interval.
+3. Apply the original decision rule if available. Missing a success criterion can leave the target unresolved. Label thresholds chosen after seeing the results exploratory. A single run can document an observation while leaving variability unknown. A non-significant result alone cannot establish equivalence. For equivalence, use a justified margin and an appropriate test or interval.
 4. Give the strongest defensible conclusion, any reversal or negative result, plausible alternative explanations and the check most likely to change the conclusion. If the evidence is insufficient, identify the missing quantity instead of estimating it from unrelated runs.
 
 Return the requested result in the user's format. For a plan include the comparisons, required inputs, feasibility and decision criteria. For measurements preserve run locators and protocol deviations so a later manuscript can trace each claim.
