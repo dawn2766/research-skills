@@ -2,62 +2,19 @@
 
 # Research Skills
 
-**让论文里的关键结论能追溯到原文、数据和实验记录。**
+**从选题到投稿，让研究决策与论文结论有据可查。**
 
 **简体中文** · [English](README.en.md)
 
-[快速开始](#快速开始) · [试用示例](#试用示例) · [技能索引](#技能索引) · [项目账本](#项目账本) · [安装与依赖](#安装与依赖) · [验证](#验证)
+[技能索引](#技能索引) · [快速开始](#快速开始) · [科研流水线](#科研流水线) · [项目账本](#项目账本) · [验证](#验证)
 
 </div>
 
-Research Skills 包含 **11 个可独立使用的科研技能**，覆盖选题、文献检索、实验、写作、审稿与投稿检查。每个技能采用 [Agent Skills](https://agentskills.io/specification) 的 `SKILL.md` 目录格式，不绑定特定 Harness 或模型。跨阶段项目可以选用本地账本，换个智能体也能接着做。
+Research Skills 为兼容 [Agent Skills](https://agentskills.io/specification) 的智能体提供 **10 个专项技能** 和 **1 个流程协调技能**，均可独立安装，支持中英文。
 
-## 快速开始
-
-用 [Skills CLI](https://skills.sh/) 全局安装 11 个技能。安装目标取决于 CLI 配置和安装时的选择。
-
-```bash
-npx skills add dawn2766/research-skills --global --skill "*"
-```
-
-只需解读实验结果时，单独安装 `research-experiments` 即可。
-
-```bash
-npx skills add dawn2766/research-skills --global --skill research-experiments
-```
-
-重新加载技能后，直接描述任务，或按所在环境的方式选中技能。[其他安装方式](#安装与依赖)
-
-## 试用示例
-
-### 准确率从 80% 提高到 84%，能写「达标」吗？
-
-复制下面的模拟问题即可试用，无需联网或上传文件。没有技能加载功能时，可把 [实验分析说明](skills/research-experiments/SKILL.md) 和问题一起发给模型。
-
-> 同一测试集上，基线准确率为 80%，新方法为 84%。配对差的 95% 置信区间为 [1, 7] 个百分点。预注册要求区间下限至少为 5 个百分点。摘要写着「准确率提升了 5%，达到预设目标」。请判断这句话是否成立，并给出一句可替换的结果描述。
-
-![准确率绝对提升 4 个百分点，相对提升 5%。配对差的 95% 置信区间从 1 到 7 个百分点，跨过 5 个百分点的目标。](docs/accuracy.svg)
-
-**可以写「相对提升 5%」，但不能写「达到预设目标」。** 绝对提升是 4 个百分点（pp），相对提升是 4 ÷ 80 = 5%。区间下限 1 低于门槛，上限 7 又高于门槛，现有证据无法确定真实提升是否达到 5 个百分点。
-
-> **摘要改写**　在该测试集上，准确率从 80% 提高至 84%（配对差为 4 个百分点，95% 置信区间为 1 至 7 个百分点），尚不足以确认提升达到预设的 5 个百分点。
-
-### 换成自己的材料
-
-| 手头的材料 | 可以直接发给智能体的请求 |
-| --- | --- |
-| 论文与引用原文 | 核对引言第 2 段的因果表述。标出文献版本、页码和相关段落，区分仅支持相关性和未读到全文的情况。只审计，不改稿。 |
-| 实验日志与结果表 | 逐行对照表 2 和运行日志，检查有无拿最优值与均值比较的情况。列出可比的行、冲突的行和缺失的记录。 |
-| 审稿意见与两版稿件 | 对照两版稿件逐条回复 R2。已完成的修改标出新页码，计划补做的实验单独列出。英文回复限 150 词。 |
-| 已有研究项目 | 只读检查这个项目。上次试跑要求修改预处理，现在能开始正式运行吗？给出依据和下一步，不启动训练。 |
+判断“新方法稳定优于基线”能否写入摘要，需要考察基线的代表性、实验条件的可比性和多次运行的结果。研究者可以单独核查其中一项，也可以用 `research-pipeline` 将结论与基线出处、预设判据和运行记录关联，供评审和返修时复核。
 
 ## 技能索引
-
-按想拿到的结果选技能，中文和英文都可以。若工具只列出技能名，可以在请求中直接点名。
-
-- **核对引文**　查论文版本用 `research-search`，查引用键和 DOI 用 `research-literature`，判断原文能否支持某句话用 `research-core`。
-- **处理消融结果**　判断对照是否公平用 `research-experiments`，排三线表或改图注用 `paper-figures`，写结果段用 `research-writing`。
-- **处理审稿意见**　复查问题是否解决用 `research-review`，写回信用 `research-rebuttal`，查本届回复规则用 `venue-compliance`。
 
 | 任务 | 技能 | 典型交付 |
 | --- | --- | --- |
@@ -73,111 +30,140 @@ npx skills add dawn2766/research-skills --global --skill research-experiments
 | 检查投稿包 | [venue-compliance](skills/venue-compliance/SKILL.md) | 本届规则出处、文件检查结果、违规与待核实项 |
 | 跨阶段推进 | [research-pipeline](skills/research-pipeline/SKILL.md) | 可续接的项目账本、决策依据、当前缺口和下一步 |
 
-## 项目账本
+**核查引文**　`research-search` 确认论文及其版本。`research-literature` 生成[引文与书目条目的对应表](skills/research-literature/scripts/audit_citation_support.py)。`research-core` 再对照原文，逐条判断证据是否支持论断。
 
-查一篇文献、画一张图或翻译一段话，无需建账。跨阶段研究可用 `research-pipeline` 记录决策。即使换了会话，也能查到当初定的目标、实际测得的结果，以及哪一版稿件接受过评审。
+## 快速开始
 
-如果智能体能运行 Python 并写入工作区，可以直接用自然语言启动项目。
-
-> 在当前工作区创建一个研究项目，检验提高视频采样频率能否改善长视频的主体一致性。手头有 30 条视频和 2 小时 GPU 预算。先明确研究范围和能推翻假设的观测结果，记录到项目账本后停下，不启动实验。
-
-### 跑一次阶段检查
-
-在仓库根目录用 Python 3.9+ 运行以下命令，新建 `research-work/demo/`。若已单独安装技能，请在自己的工作区运行，将脚本路径换成已安装的 `research-pipeline/scripts/research_state.py` 的实际路径。
+安装 Node.js 后，用 [Skills CLI](https://skills.sh/) 在用户目录安装全部 11 个技能。
 
 ```bash
-python -X utf8 skills/research-pipeline/scripts/research_state.py init research-work/demo --question "新方法能将测试准确率提高至少 5 个百分点吗？"
-python -X utf8 skills/research-pipeline/scripts/research_state.py advance research-work/demo --to question
-python -X utf8 skills/research-pipeline/scripts/research_state.py next research-work/demo
+npx skills add dawn2766/research-skills --global --skill "*"
 ```
 
-第一次会看到 `stage question | gate fail`。账本已有问题，还缺适用范围和能推翻假设的观测条件。补上两项再检查。
+重新加载技能后，直接描述任务或指定技能名。以下审稿任务可离线完成，无需创建项目。
+
+> 用 `research-review` 审查摘要中“新方法稳定优于基线”的表述。表 1 报告了同一测试集上的准确率，新方法取 10 次运行的最高值 88%，基线取 10 次的平均值 85%。请指出首要问题和必要的补充分析，不改稿。
+
+**审稿意见示例**　表 1 将最高值与均值相比较，3 个百分点的差距不足以支持“稳定优于”。请分别报告两种方法在 10 次运行中的均值和标准差。若两组运行可配对，请同时报告配对差值及其不确定性。
+
+<details>
+<summary><strong>单项安装、项目安装与更新</strong></summary>
+
+单独安装实验设计与分析技能。将 `--global` 替换为 `--project` 可将安装范围限定在当前项目。
 
 ```bash
-python -X utf8 skills/research-pipeline/scripts/research_state.py set-question research-work/demo --scope "同一留出测试集，按样本配对" --falsifier "配对差的 95% 置信区间上限低于 5 个百分点"
-python -X utf8 skills/research-pipeline/scripts/research_state.py next research-work/demo
+npx skills add dawn2766/research-skills --global --skill research-experiments
 ```
 
-这次会看到 `stage question | gate pass`。下一步是核查相关工作（`prior_art`）。`next` 只给建议，`advance` 才会检查当前阶段并推进。
-
-### 换个会话继续
-
-保留项目目录和原始证据。**恢复项目需要 `research.json`。** `STATE.md` 仅供快速了解进度。如果只剩摘要，先找回原账本或备份。切勿用 `init --force` 恢复，它会覆盖现有记录。
-
-用 `next`、`check` 和 `gate` 核对当前阶段。摘要缺失或过期时，用 `show` 查看最新摘要，或用 `show --json` 查看完整记录。每次只用一个进程写入。
-
-- **试跑遇到问题**　最新试跑标为 `revise` 或 `kill` 时，常规推进会停在试跑阶段。
-- **判断结论是否成立**　正式运行前登记判据。用 `--prereg` 关联预测后，只有每项关联预测都与观测相符且结论有证据定位，才能标为 `supported`。未关联的预测需手动核对。
-- **回退修改**　用 `back` 记录原因。回到实验设计时需重新登记方案并重做后续实验，回到写作时需重新登记稿件并复审。旧记录保留可查。
-
-账本是可编辑的本地文件。阶段检查只能核对记录及其关系。科学判断、证据真实性和预注册的实际时间仍需独立核实。通过检查不会启动实验或提交论文。
-
-[查看 13 个阶段](skills/research-pipeline/SKILL.md#decide-what-to-do-next) · [完整案例与失败路径](docs/WALKTHROUGH.md) · [命令与旧项目恢复](skills/research-pipeline/references/state.md) · [预算与停止条件](skills/research-pipeline/references/autonomy.md)
-
-## 安装与依赖
-
-技能目录和调用方式由运行环境决定。分析已提供的文本无需 Python。联网查文献、执行脚本和写文件各自需要对应的工具与权限。
-
-| 环境 | 做法 |
-| --- | --- |
-| 支持 Skills CLI | 使用[快速开始](#快速开始)中的命令。把 `--global` 换成 `--project` 可限于当前项目。 |
-| 能加载本地技能目录 | 从 [skills/](skills/) 复制需要的整个子目录，保留 `<技能根目录>/<技能名>/SKILL.md` 及附带的脚本、参考资料和资源。 |
-| 只能读取文本 | 提供所需的 `SKILL.md` 正文和相关参考资料。脚本可在本地另行运行，把结果提供给模型。 |
-
-使用 CLI 查看可安装的技能，或只更新从本仓库安装的全局技能。
+列出仓库中的技能，或只更新从本仓库全局安装的技能。
 
 ```bash
 npx skills add dawn2766/research-skills --list
 npx skills update --global --source dawn2766/research-skills
 ```
 
-<details>
-<summary><strong>本地批量安装与自定义目录</strong></summary>
+</details>
 
-从仓库根目录运行。把示例路径换成当前智能体实际扫描的目录。
+<details>
+<summary><strong>本地安装与目录结构</strong></summary>
+
+每个 `SKILL.md` 定义任务范围、证据要求和交付标准。手动安装时，从 [skills/](skills/) 复制所需的完整子目录，保留配套脚本、参考文档和资源文件。
+
+也可以在仓库根目录运行安装器。先用 `--list` 确认默认位置，再将示例路径替换为智能体实际扫描的目录。
 
 ```bash
 python scripts/install.py --list
-python scripts/install.py --check
 python scripts/install.py --dest "./my-skills"
 ```
 
-`--dest` 优先于环境变量。省略时使用 `AGENTS_HOME` 下的 `skills/`，兼容旧版目录设置，未配置时默认用 `~/.agents/skills`。用 `--list` 确认实际路径。安装器会跳过已有安装，使用 `--force` 替换前请备份本地改动。`--link` 可用于开发，`--uninstall` 从指定目录移除本套技能。
+`--dest` 优先于环境变量。安装器默认使用 `~/.agents/skills`，设置了 `AGENTS_HOME` 时优先使用其下的 `skills/`。已有技能默认跳过。使用 `--force` 替换前请备份本地修改。开发时可用 `--link` 创建符号链接，用 `--uninstall` 从指定目录卸载本套技能。
 
 </details>
 
 <details>
-<summary><strong>可选依赖与会议模板</strong></summary>
+<summary><strong>运行依赖与投稿模板</strong></summary>
 
-| 用途 | 依赖 |
+分析已提供的文本无需 Python。执行脚本、联网检索或写入文件需要相应的工具和权限。
+
+| 功能 | 依赖 |
 | --- | --- |
-| Skills CLI 安装与更新 | Node.js 和 `npx` |
-| 本地安装器、项目账本、离线引文检查、文风检查和模板还原 | Python 3.9+ 标准库 |
-| `extract_metadata.py`、`doi_to_bibtex.py`、`validate_citations.py --check-dois` | `requests`，查询外部记录时需联网 |
-| `plot_figure.py` | `matplotlib`、`pandas`，绘制中文标签需有相应字体 |
-| 编译和检查论文 PDF | 对应的 LaTeX 工具链，按需使用 `pdfinfo`、`pdftotext` 等 |
+| 本地安装器、项目账本、离线引文检查、[文风检查](skills/research-writing/scripts/check_prose.py)和模板还原 | Python 3.9+ 标准库 |
+| 在线文献元数据查询、DOI 转 BibTeX、DOI 解析检查 | `requests` 和网络连接 |
+| 使用 [plot_figure.py](skills/paper-figures/scripts/plot_figure.py) 绘图 | `matplotlib`、`pandas` 和支持目标语言的字体 |
+| 编译论文与检查 PDF | 相应的 LaTeX 工具链，按需使用 `pdfinfo`、`pdftotext` |
 
-[模板缓存](skills/venue-compliance/assets/templates/README.md)收录了 139 个会议或出版方目录。部分文件是指针，需先还原到缓存外的新目录或空目录。
+[模板缓存](skills/venue-compliance/assets/templates/README.md)包含历史版本和指针文件。将选定模板还原到缓存外的新目录或空目录，再与目标年份、赛道和投稿阶段的官方模板核对。尤其要注意，缓存中 ICCV 目录的示例标注为 CVPR 2026。
 
 ```bash
 python skills/venue-compliance/assets/templates/resolve_pointers.py CVPR research-work/cvpr-kit
 ```
 
-还原器校验映射与文件内容。**缓存中的 ICCV 示例实际标注 CVPR 2026。** 使用前请按目标年份、赛道和投稿阶段核对官方模板及规则。
+</details>
+
+## 科研流水线
+
+启动跨阶段项目时，指定 `research-pipeline`，给出项目目录、研究问题、已有材料和本轮停止条件。从选题到投稿检查，整个流程分为 [13 个阶段](skills/research-pipeline/SKILL.md#decide-what-to-do-next)。智能体按需调用专项技能，依据[各阶段的证据要求](skills/research-pipeline/references/quality-bar.md)判断何时推进、暂停或回退。
+
+### 模拟案例 · 当实验结果与预测不符
+
+对于时长超过 10 秒的视频，调整位置编码能否将主体一致性提高**至少 5 个百分点**？
+
+1. **选择基线。** `research-search` 核查的两篇论文均未报告相同协议下的比较。团队选取其中最接近的方法作为基线。当前检索范围不足以支持“首次提出”的主张。
+2. **确定判据。** `research-experiments` 设计了基于 50 条留出提示词的配对实验。团队事先约定，若配对差的 95% 置信区间上限低于 5 个百分点，则判定原预测与结果不符。
+3. **核查结论。** `research-core` 对照预设判据核查分析记录。区间上限为 4.9 个百分点，低于目标值。区间包含 0，尚不能确定效应方向。
+4. **修订与复审。** `research-review` 指出，注意力熵与视频长度的相关性不足以解释干预结果。团队重新评估结论，用 `research-writing` 删除因果解释，分别报告两项发现。修订稿经复审后进入投稿检查。
+
+**修订后的结果段**
+
+> 在时长超过 10 秒的视频中，采用原始位置编码时的主体一致性为 82.0%，调整编码后为 84.1%。配对差为 +2.1 个百分点（95% 置信区间 [−0.8, 4.9]）。该区间排除了 5 个百分点或更大的增益，但效应方向仍不确定。在原始编码下，各时长组的平均注意力熵与视频时长呈正相关（Spearman ρ = 0.91）。
+
+[重放完整案例](docs/WALKTHROUGH.md) · [证据与结论的判定规则](docs/DESIGN.md) · [预算与停止条件](skills/research-pipeline/references/autonomy.md)
+
+## 项目账本
+
+在需要跨会话推进的项目中，`research-pipeline` 用本地文件 `research.json` 关联实验判据、结果、证据位置和稿件版本。单项任务或一次性协作无需建账。
+
+- **检查记录冲突。** 在上述案例中，研究者用 `--prereg` 将结论关联到预测，并将比较结果记为不符。此时账本会拒绝将该结论标为 `supported`。关联关系和比较结果都需明确录入。
+- **回退修订。** 用 `back` 记录回退原因。回到实验设计阶段需更新方案、重新实验。回到写作阶段可沿用已有测量结果，需登记修订稿并复审。历史记录保留可查。
+- **续接项目。** 保留项目目录和原始材料，用 `next` 查看下一步，用 `check` 检查记录间的一致性。`STATE.md` 是可选摘要。若只剩摘要，请找回 `research.json` 或备份。**切勿用 `init --force` 恢复项目**，它会覆盖原有记录。
+
+<details>
+<summary><strong>命令行示例 · 创建项目并检查研究问题</strong></summary>
+
+从仓库根目录用 Python 3.9+ 运行以下命令，在 `research-work/demo/` 新建示例项目。单独安装技能时，请将脚本路径替换为已安装的 `research_state.py` 的实际路径。
+
+```bash
+python -X utf8 skills/research-pipeline/scripts/research_state.py init research-work/demo --question "改动位置编码能否使超过 10 秒的视频主体一致性提高至少 5 个百分点？"
+python -X utf8 skills/research-pipeline/scripts/research_state.py advance research-work/demo --to question
+python -X utf8 skills/research-pipeline/scripts/research_state.py next research-work/demo
+```
+
+首次检查返回 `stage question | gate fail`。账本已记录研究问题，尚需补充研究范围和可推翻假设的观测条件。
+
+```bash
+python -X utf8 skills/research-pipeline/scripts/research_state.py set-question research-work/demo --scope "固定生成与评估协议，按留出提示词配对" --falsifier "主体一致性配对差的 95% 置信区间上限低于 5 个百分点"
+python -X utf8 skills/research-pipeline/scripts/research_state.py next research-work/demo
+```
+
+再次检查返回 `stage question | gate pass`。下一阶段为文献检索（`prior_art`）。`next` 只给出建议，`advance` 检查当前阶段后推进。
 
 </details>
 
+[账本脚本](skills/research-pipeline/scripts/research_state.py)检查记录及其关联关系。智能体在授权范围内调用工具检索文献、运行实验或修改稿件。研究者仍需核实原始证据、实验设计和预注册时间。通过检查不会自动投稿。
+
+[账本命令与恢复指南](skills/research-pipeline/references/state.md)
+
 ## 验证
 
-在仓库根目录运行。测试覆盖自定义安装路径、跨目录调用、阶段回退、引文、绘图、模板和完整案例。缺少可选 Python 包时，依赖它们的用例会跳过。
+在仓库根目录校验技能元数据，测试安装、配套脚本与案例重放。缺少可选依赖时，相关测试会跳过。
 
 ```bash
 python scripts/install.py --check
 python scripts/test_all.py
 ```
 
-[设计依据](docs/DESIGN.md)说明如何从证据推导结论。用 [28 组中英文对照题](docs/ROUTING.md)检查技能选择，用 [11 个科研场景](docs/EVALUATION.md)核对判断、证据和执行范围。
+评估智能体的表现时，可用 [28 组中英文对照题](docs/ROUTING.md)检查技能选择，用 [11 个科研场景与验收标准](docs/EVALUATION.md)核对证据使用、推理和执行范围。
 
 ## 许可
 
-本项目采用 [MIT 许可](LICENSE)。第三方模板归各自权利人所有，使用与再分发前请核对原许可。
+本项目采用 [MIT 许可](LICENSE)。第三方模板遵循各自的许可条款。

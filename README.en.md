@@ -2,62 +2,19 @@
 
 # Research Skills
 
-**Trace the main claims in a paper back to sources, data and experiment records.**
+**Trace research decisions and manuscript claims back to the evidence, from idea to submission.**
 
 [简体中文](README.md) · **English**
 
-[Quick start](#quick-start) · [Try it](#try-it) · [Skill guide](#skill-guide) · [Project ledger](#project-ledger) · [Installation](#installation) · [Validation](#validation)
+[Skill guide](#skill-guide) · [Quick start](#quick-start) · [Research pipeline](#research-pipeline) · [Project ledger](#project-ledger) · [Validation](#validation)
 
 </div>
 
-Research Skills includes **11 independent skills** for developing ideas, finding literature, running experiments, writing, peer review and submission checks. Each uses the [Agent Skills](https://agentskills.io/specification) `SKILL.md` format without requiring a particular harness or model. An optional local ledger lets another agent pick up where you left off.
+Research Skills provides **10 specialist skills** and **one project coordinator** for agents that support [Agent Skills](https://agentskills.io/specification). Each skill works in English and Chinese and can be installed independently.
 
-## Quick start
-
-Install all 11 skills globally with the [Skills CLI](https://skills.sh/). Your CLI settings or selections during installation determine which agents receive them.
-
-```bash
-npx skills add dawn2766/research-skills --global --skill "*"
-```
-
-If you only need to interpret results, install `research-experiments` on its own.
-
-```bash
-npx skills add dawn2766/research-skills --global --skill research-experiments
-```
-
-Reload skills and describe the task, or select a skill using your agent’s controls. [Other installation methods](#installation)
-
-## Try it
-
-### Accuracy rose from 80% to 84%. Did we meet the target?
-
-Try this synthetic example without files or network access. If your agent has no skill loader, include the [experiment instructions](skills/research-experiments/SKILL.md) with the request.
-
-> On the same test set, accuracy was 80% for the baseline and 84% for the new method. The paired 95% confidence interval for the difference was [1, 7] percentage points. Our preregistration required the lower bound to be at least 5 percentage points. The abstract says, “Accuracy improved by 5%, meeting our target.” Is this defensible? Give me one replacement sentence.
-
-![The absolute gain is 4 percentage points and the relative gain is 5%. The paired 95% confidence interval of 1 to 7 points crosses the 5-point target.](docs/accuracy.svg)
-
-**The 5% relative gain is correct. The claim that the method met the target is unsupported.** The absolute change is 4 percentage points (pp). Dividing 4 by 80 gives the 5% relative gain. The interval extends below and above 5 points, so the data remain compatible with gains on either side of the target.
-
-> **Revised abstract** — Accuracy on this test set rose from 80% to 84% (paired difference of 4 percentage points, 95% CI 1 to 7), leaving it uncertain whether the gain reached the prespecified 5 percentage points.
-
-### Try your own materials
-
-| What you have | What to ask |
-| --- | --- |
-| Manuscript and cited papers | Audit the causal claim in the second paragraph of the introduction. Give the version, page and relevant passage for each citation. Distinguish evidence of association from inaccessible sources. Leave the files unchanged. |
-| Run logs and a results table | Check Table 2 against the logs. Did we compare a best run with a mean? Identify comparable rows, conflicting values and missing records. |
-| Reviews and two manuscript versions | Answer R2 point by point in 150 words. Cite the new page for each verified change. List proposed experiments separately. |
-| An existing project | Check the project in read-only mode. The last pilot called for a preprocessing change. Can we start the full run? Give the evidence and next step. Do not start training. |
+When an abstract claims that a method “consistently outperforms the baseline,” a reviewer needs to know how the baseline was chosen, whether the comparison was fair and how the results varied across runs. Check any of these separately, or use `research-pipeline` to link the claim to the source paper, prespecified criteria and run logs for review and revision.
 
 ## Skill guide
-
-Choose by the result you need. Ask in English or Chinese. If your agent lists only names, you can name the skill in the request.
-
-- **Citations** — Identify a paper version with `research-search`, check keys and DOIs in a bibliography with `research-literature`, or evaluate support for a sentence with `research-core`.
-- **Ablations** — Check the controls with `research-experiments`, make a table or fix a caption with `paper-figures`, or draft the results paragraph with `research-writing`.
-- **Reviewer comments** — Check whether a revision resolves an issue with `research-review`, draft the author response with `research-rebuttal`, or verify the response rules with `venue-compliance`.
 
 | Task | Skill | Typical output |
 | --- | --- | --- |
@@ -73,111 +30,140 @@ Choose by the result you need. Ask in English or Chinese. If your agent lists on
 | Check a submission | [venue-compliance](skills/venue-compliance/SKILL.md) | Rules for the target cycle, file checks, violations and unresolved items |
 | Coordinate a project | [research-pipeline](skills/research-pipeline/SKILL.md) | Persistent ledger, decisions, missing evidence and the next step |
 
-## Project ledger
+**Combining skills in a citation audit.** `research-search` identifies the paper and version. `research-literature` builds a [map of citations to bibliography entries](skills/research-literature/scripts/audit_citation_support.py). Then `research-core` checks the cited passages to determine how much of each claim they support.
 
-A single search, plot or translation needs no ledger. For longer projects, `research-pipeline` records decisions so a new session can recover the original target, the measurements and the version of the draft that was reviewed.
+## Quick start
 
-If your agent can run Python and write to your workspace, start a project in plain language.
-
-> Create a project in this workspace to test whether sampling frames more frequently improves subject consistency in long videos. I have 30 videos and two GPU-hours. Define the scope and an observation that would refute the hypothesis. Stop after recording both in the project ledger. Do not run experiments.
-
-### Run a stage check
-
-From a repository checkout, use Python 3.9+ to create a sample project in `research-work/demo/`. With an installed copy, run from your own workspace and substitute the actual path to `research-pipeline/scripts/research_state.py`.
+With Node.js installed, use the [Skills CLI](https://skills.sh/) to install all 11 skills globally.
 
 ```bash
-python -X utf8 skills/research-pipeline/scripts/research_state.py init research-work/demo --question "Does the new method improve test accuracy by at least 5 percentage points?"
-python -X utf8 skills/research-pipeline/scripts/research_state.py advance research-work/demo --to question
-python -X utf8 skills/research-pipeline/scripts/research_state.py next research-work/demo
+npx skills add dawn2766/research-skills --global --skill "*"
 ```
 
-Expect `stage question | gate fail`. The question is on record, but the scope and an observation that would refute the hypothesis are missing. Supply both and check again.
+Reload skills in your agent. Describe the task or name a skill. You can try this review offline without creating a project.
+
+> Use `research-review` to assess the abstract’s claim that “the new method consistently outperforms the baseline.” On the same test set, Table 1 reports the best accuracy over 10 runs for the new method (88%) and the mean over 10 runs for the baseline (85%). Identify the main concern and the minimum analysis needed to address it. Leave the draft unchanged.
+
+**Example review comment.** Table 1 compares a maximum with a mean, so the 3-point gap cannot establish a consistent advantage. Please report the mean and standard deviation over 10 runs for each method. If runs are paired, also report the paired differences and their uncertainty.
+
+<details>
+<summary><strong>Individual skills, project installs and updates</strong></summary>
+
+To install only the experiment design and analysis skill, use the command below. Replace `--global` with `--project` to limit installation to the current project.
 
 ```bash
-python -X utf8 skills/research-pipeline/scripts/research_state.py set-question research-work/demo --scope "Same held-out test set, paired by sample" --falsifier "The upper bound of the paired 95% confidence interval is below 5 percentage points"
-python -X utf8 skills/research-pipeline/scripts/research_state.py next research-work/demo
+npx skills add dawn2766/research-skills --global --skill research-experiments
 ```
 
-Now expect `stage question | gate pass`. The next task is to check prior work (`prior_art`). The `next` command suggests an action. Use `advance` to check the current stage and move forward.
-
-### Resume in another session
-
-Bring the project directory and its evidence files. **Resuming requires `research.json`.** If only the `STATE.md` summary remains, locate the original ledger or a backup first. Never resume with `init --force`. It overwrites the records.
-
-Run `next`, `check` and `gate` to verify the current stage. If the summary is missing or stale, use `show` for a fresh view or `show --json` for all records. Keep a single writer.
-
-- **Pilot issues.** If the latest pilot verdict is `revise` or `kill`, normal advancement stops.
-- **Claim support.** Register decision rules before the full run and link claims to predictions with `--prereg`. A `supported` claim needs an evidence locator and a match for each linked prediction. Check unlinked predictions manually.
-- **Revisions.** Use `back` to record why you are revisiting a stage. Returning to design requires fresh downstream work. Returning to writing requires a new draft record and review. Prior records remain available.
-
-The ledger is an editable local file. Stage checks cover the records and their relationships. Verify scientific validity, evidence and registration timing independently. Passing a gate never launches a run or submits a paper.
-
-[All 13 stages](skills/research-pipeline/SKILL.md#decide-what-to-do-next) · [Walkthrough with a failed prediction](docs/WALKTHROUGH.md) · [Commands and older projects](skills/research-pipeline/references/state.md) · [Budgets and stopping rules](skills/research-pipeline/references/autonomy.md)
-
-## Installation
-
-Your agent controls discovery and invocation. Analyzing supplied text requires no Python. Live searches, scripts and file writes each need the relevant tools and permissions.
-
-| Environment | Setup |
-| --- | --- |
-| Skills CLI | Follow the [quick start](#quick-start). Replace `--global` with `--project` for the current project only. |
-| Local skill discovery | Copy the entire subdirectory you need from [skills/](skills/). Keep `<skill-root>/<name>/SKILL.md` alongside any bundled scripts, references and assets. |
-| Text only | Supply the relevant `SKILL.md` instructions and references. You can run scripts separately and provide their output to the model. |
-
-Use the CLI to list available skills or update only global skills installed from this repository.
+List the skills in this repository or update only the global skills installed from it.
 
 ```bash
 npx skills add dawn2766/research-skills --list
 npx skills update --global --source dawn2766/research-skills
 ```
 
-<details>
-<summary><strong>Install from a local checkout into a custom directory</strong></summary>
+</details>
 
-Run from the repository root. Replace the example path with a directory your agent scans.
+<details>
+<summary><strong>Local installation and directory structure</strong></summary>
+
+Each `SKILL.md` defines the scope, evidence requirements and expected outputs of a skill. For a manual installation, copy the complete subdirectory from [skills/](skills/) with its scripts, references and assets.
+
+Alternatively, run the installer from the repository root. Use `--list` to confirm the default destination, then replace the example path with a directory your agent scans.
 
 ```bash
 python scripts/install.py --list
-python scripts/install.py --check
 python scripts/install.py --dest "./my-skills"
 ```
 
-An explicit `--dest` takes precedence. Otherwise, the installer checks `AGENTS_HOME` for a `skills/` location, honors legacy settings and defaults to `~/.agents/skills`. Confirm the target with `--list`. Existing installations are skipped by default. Back up local changes before replacing them with `--force`. Use `--link` for development or `--uninstall` to remove this collection from the selected directory.
+An explicit `--dest` takes precedence. The installer defaults to `~/.agents/skills` and uses the `skills/` directory under `AGENTS_HOME` when set. It skips existing skills. Back up local edits before replacing them with `--force`. Use `--link` to create symbolic links for development or `--uninstall` to remove the collection from the selected directory.
 
 </details>
 
 <details>
-<summary><strong>Optional dependencies and venue templates</strong></summary>
+<summary><strong>Runtime requirements and submission templates</strong></summary>
+
+Analyzing supplied text requires no Python. Running scripts, retrieving sources online and writing files require the corresponding tools and permissions.
 
 | Task | Requirements |
 | --- | --- |
-| Installation and updates with the Skills CLI | Node.js and `npx` |
-| Local installer, ledger, offline citation checks, prose checker and template resolver | Python 3.9+ standard library |
-| `extract_metadata.py`, `doi_to_bibtex.py`, `validate_citations.py --check-dois` | `requests` and network access for external lookups |
-| `plot_figure.py` | `matplotlib` and `pandas`, plus a suitable font for Chinese labels |
-| Building and inspecting PDFs | The applicable LaTeX toolchain, `pdfinfo` and `pdftotext` as needed |
+| Local installation, ledger, offline citation checks, [prose checks](skills/research-writing/scripts/check_prose.py) and template resolution | Python 3.9+ standard library |
+| Online metadata queries, DOI conversion to BibTeX and DOI resolution checks | `requests` and network access |
+| Plotting with [plot_figure.py](skills/paper-figures/scripts/plot_figure.py) | `matplotlib`, `pandas` and a font that supports the labels |
+| Compiling manuscripts and inspecting PDFs | The appropriate LaTeX toolchain, plus `pdfinfo` and `pdftotext` as needed |
 
-The [template cache](skills/venue-compliance/assets/templates/README.md) includes 139 venue or publisher directories. Some files are pointers. Resolve them into a new or empty directory outside the cache.
+The [template cache](skills/venue-compliance/assets/templates/README.md) contains historical kits and pointer files. Resolve the selected template into a new or empty directory outside the cache. Compare the resulting files with the official kit for the target year, track and submission stage. The sample in the ICCV directory, for instance, is labeled CVPR 2026.
 
 ```bash
 python skills/venue-compliance/assets/templates/resolve_pointers.py CVPR research-work/cvpr-kit
 ```
 
-The resolver checks mappings and file contents. **The cached ICCV example identifies itself as CVPR 2026.** Verify the official kit and rules for your year, track and submission stage.
+</details>
+
+## Research pipeline
+
+To start a project with `research-pipeline`, give the agent a working directory, a research question, the available materials and a stopping point for this session. The agent coordinates specialist skills across [13 stages from intake to submission checks](skills/research-pipeline/SKILL.md#decide-what-to-do-next), using the [evidence requirements for each stage](skills/research-pipeline/references/quality-bar.md) to decide when to proceed, pause or revisit an earlier decision.
+
+### A simulated study with a failed prediction
+
+Does changing the positional encoding improve subject consistency by **at least 5 percentage points** in videos longer than 10 seconds?
+
+1. **Choose the baseline.** `research-search` finds no comparison under a matching protocol in the two papers examined. The team adopts the closest method as the baseline. A search of two papers cannot establish priority.
+2. **Set the decision rule.** `research-experiments` designs a paired comparison using 50 held-out prompts. Before the experiment, the team agrees to reject the prediction if the upper bound of the 95% confidence interval for the paired difference falls below 5 percentage points.
+3. **Assess the claim.** `research-core` checks the analysis against that rule. The upper bound of 4.9 points rules out the predicted gain. The interval also includes zero, leaving the direction of the effect uncertain.
+4. **Revise and review.** `research-review` flags the attempt to explain the intervention result through a correlation between attention entropy and video length. The team reassesses the claims and uses `research-writing` to remove the causal interpretation and report the two findings separately. The revised draft goes through review again before submission checks.
+
+**Revised results passage**
+
+> For videos longer than 10 seconds, subject consistency was 82.0% with the original positional encoding and 84.1% with the modified encoding. The paired difference was +2.1 percentage points (95% CI [−0.8, 4.9]). The interval rules out a gain of 5 points or more but leaves the direction of the effect uncertain. Under the original encoding, mean attention entropy was positively correlated with video length across duration groups (Spearman ρ = 0.91).
+
+[Replay the full example](docs/WALKTHROUGH.md) · [Design and decision rules](docs/DESIGN.md) · [Budgets and stopping rules](skills/research-pipeline/references/autonomy.md)
+
+## Project ledger
+
+For work that spans sessions, `research-pipeline` links decision rules, observations, evidence locations and manuscript versions in a local `research.json` file. Single tasks and one-off combinations of skills require no ledger.
+
+- **Detect conflicting records.** In the example, the team links the claim to its prediction with `--prereg` and records a mismatch. The ledger then rejects an attempt to mark the claim as `supported`. Both the link and the comparison must be entered explicitly.
+- **Track revisions.** Use `back` to record the reason for returning to an earlier stage. Returning to design requires a new protocol and fresh runs. Returning to writing preserves the measurements and requires registering and reviewing a revised draft. Earlier records remain available.
+- **Resume work.** Keep the project directory and source materials. Run `next` for guidance and `check` to find inconsistencies across records. `STATE.md` is an optional summary. If only the summary remains, locate `research.json` or a backup. **Never use `init --force` for recovery.** It overwrites the records.
+
+<details>
+<summary><strong>CLI example · Create a project and check the research question</strong></summary>
+
+From the repository root, use Python 3.9+ to create an example project in `research-work/demo/`. If you installed the skill separately, substitute the path to your installed `research_state.py`.
+
+```bash
+python -X utf8 skills/research-pipeline/scripts/research_state.py init research-work/demo --question "Does changing the positional encoding improve subject consistency by at least 5 percentage points in videos longer than 10 seconds?"
+python -X utf8 skills/research-pipeline/scripts/research_state.py advance research-work/demo --to question
+python -X utf8 skills/research-pipeline/scripts/research_state.py next research-work/demo
+```
+
+The first check returns `stage question | gate fail`. The question is on record. Specify the scope and an observation that would refute the hypothesis.
+
+```bash
+python -X utf8 skills/research-pipeline/scripts/research_state.py set-question research-work/demo --scope "Fixed generation and evaluation protocols, paired by held-out prompt" --falsifier "The upper limit of the 95% confidence interval for the paired difference in subject consistency is below 5 percentage points"
+python -X utf8 skills/research-pipeline/scripts/research_state.py next research-work/demo
+```
+
+The next check returns `stage question | gate pass`. The next stage is the literature search (`prior_art`). Use `next` for guidance and `advance` to check the current stage and move forward.
 
 </details>
 
+The [ledger script](skills/research-pipeline/scripts/research_state.py) checks records and the relationships between them. The agent uses available tools to find papers, run experiments or edit drafts within the scope you authorize. Researchers still need to verify the sources, study design and timing of preregistration. Passing the checks never submits a paper.
+
+[Ledger commands and recovery](skills/research-pipeline/references/state.md)
+
 ## Validation
 
-Run from the repository root. Tests cover custom install paths, execution from other directories, stage re-entry, citations, plots, templates and the complete walkthrough. Tests requiring missing optional Python packages are skipped.
+From the repository root, validate skill metadata and test installation, the bundled scripts and the walkthrough. Tests that require missing optional dependencies are skipped.
 
 ```bash
 python scripts/install.py --check
 python scripts/test_all.py
 ```
 
-[Design notes](docs/DESIGN.md) explain how evidence provenance, prediction outcomes and scientific conclusions differ. Use [28 pairs of Chinese and English requests](docs/ROUTING.md) to test skill selection and [11 research scenarios](docs/EVALUATION.md) to evaluate judgment, evidence and scope.
+To evaluate an agent, use [28 bilingual prompt pairs](docs/ROUTING.md) to assess skill selection and [11 research scenarios with acceptance criteria](docs/EVALUATION.md) to assess scientific reasoning, evidence use and adherence to scope.
 
 ## License
 
-[MIT](LICENSE) for this project. Third-party template rights remain with their respective holders. Check upstream licenses before use or redistribution.
+This project uses the [MIT license](LICENSE). Third-party templates retain their own license terms.
